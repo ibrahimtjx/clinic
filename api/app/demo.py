@@ -137,7 +137,11 @@ class _Demo:
         for i in range(n):
             pt = Patient(
                 **fake_patient(start + i, rnd),
-                referral_source_id=rnd.choices(sources, weights)[0] if sources else None,
+                referral_source_ids=(
+                    sorted(set(rnd.choices(sources, weights, k=1 + (rnd.random() < 0.2))))
+                    if sources
+                    else []
+                ),
                 created_by=self.reception.id,
                 updated_by=self.reception.id,
             )

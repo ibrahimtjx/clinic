@@ -82,6 +82,7 @@ export interface Invoice {
   issued_by_name: string | null;
   doctor_name_ar: string | null;
   order_no: string | null;
+  quotation_no?: string | null;
   lines: InvoiceLine[];
   credit_notes: CreditBrief[];
   receipts: { id: number; receipt_no: string; kind: string; received_at: string; amount: string }[];
@@ -138,6 +139,7 @@ export interface CreditNote extends CreditBrief {
 export interface UnpaidOrder {
   id: number;
   order_no: string;
+  quotation_no?: string | null;
   sent_at: string | null;
   doctor_name_ar: string | null;
   patient_share: string;

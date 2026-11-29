@@ -40,7 +40,7 @@ test('settings sections, seeded statuses and numbering', async ({ page }) => {
   await expect(page.getByTestId('statuses-tab')).toContainText('عند الطبيب');
   await page.getByTestId('settings-nav-numbering').click();
   await expect(page.getByTestId('numbering-table')).toContainText(/INV-\d{4}-\d{6}/);
-  await expect(page.getByTestId('clinic-name')).toContainText('اللؤلؤة البيضاء');
+  await expect(page.getByTestId('clinic-name')).toContainText('فيرتيكا');
 });
 
 test('system health page lists the servers reporting (SPEC 15.4)', async ({ page }) => {

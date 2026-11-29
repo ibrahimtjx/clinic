@@ -349,7 +349,7 @@
     "plan_view": "View treatment plans",
     "plan_edit": "Edit treatment plans",
     "quotation_view": "View quotations",
-    "quotation_edit": "Edit quotations and payment orders",
+    "quotation_edit": "Edit quotations",
     "invoice_view": "View invoices",
     "invoice_price_override": "Override price limits",
     "invoice_credit_note": "Issue credit notes",
@@ -823,9 +823,11 @@
     "errors": {
       "name": "Name is required (at least 2 letters)",
       "nationalId": "National ID is 10 digits",
-      "dob": "Date of birth is in the future"
+      "dob": "Date of birth is in the future",
+      "required": "Required"
     },
-    "referralHint": "How the patient heard about the clinic"
+    "referralHint": "How the patient heard about the clinic",
+    "otherNationality": "Other"
   },
   "appointments": {
     "edit": "Edit appointment",
@@ -913,7 +915,10 @@
     "sent": "Sent to the printer",
     "failed": "Could not print ({{reason}}). Opening the preview.",
     "pdfSaved": "PDF saved: {{path}}",
-    "savePdf": "Save as PDF"
+    "savePdf": "Save as PDF",
+    "appointmentHistory": "Appointment history",
+    "appointmentCount": "{{n}} appointments",
+    "printHistory": "Print appointment history"
   },
   "queue": {
     "board": "Board",
@@ -1002,13 +1007,13 @@
   "billing": {
     "kinds": {
       "quotation": "Quotation",
-      "payment_order": "Payment order"
+      "payment_order": "Bill"
     },
     "status": {
       "draft": "Draft",
       "sent": "Sent",
       "accepted": "Accepted",
-      "converted": "Converted",
+      "converted": "Sent to reception",
       "paid": "Paid",
       "expired": "Expired",
       "cancelled": "Cancelled",
@@ -1061,8 +1066,8 @@
     "inbox": "Waiting for payment",
     "quotations": "Quotations",
     "orders": "Payment orders",
-    "inboxEmpty": "No payment orders waiting",
-    "inboxEmptyHint": "Doctors send payment orders from the quotation screen.",
+    "inboxEmpty": "Nothing waiting for payment",
+    "inboxEmptyHint": "Doctors send quotations to reception from the quotation screen.",
     "number": "Number",
     "waitingSince": "Waiting since",
     "newPaymentOrder": "New payment order",
@@ -1079,7 +1084,8 @@
     "validDays": "Quotation valid for (days)",
     "classPickHint": "Sets the coverage rules on quotations.",
     "quoteFooter": "Prices are estimates valid until the date shown; the insurance share is subject to the insurer's approval.",
-    "waitingOrders": "{{count}} payment orders waiting at reception"
+    "waitingOrders": "{{count}} quotations waiting at reception",
+    "quotationToReception": "Issue quotation and send to reception"
   },
   "plans": {
     "new": "New treatment plan",
@@ -1164,13 +1170,13 @@
     "depositHint": "Money held on account, for example an advance for a treatment plan. It can pay invoices later.",
     "dueNow": "Owed now: {{amount}}",
     "final": "Final, cannot be changed",
-    "fromOrder": "Payment order",
+    "fromOrder": "Quotation",
     "invoice": "Invoice",
     "invoiceIssued": "Final invoice issued",
     "invoiceNo": "Invoice no.",
     "invoices": "Invoices",
     "issueCreditNote": "Issue credit note",
-    "issueInvoice": "Issue invoice and receipt",
+    "issueInvoice": "Issue invoice",
     "issueReceipt": "Issue receipt",
     "issuedAt": "Issued at",
     "issuedBy": "Issued by",
@@ -1261,7 +1267,7 @@
     "closeRestHint": "{{amount}} will no longer be owed (written off). No invoice is issued for it. This is recorded with your name and the reason.",
     "paid": "Paid",
     "remaining": "Left",
-    "partOf": "Part payment of bill {{no}} ({{pct}}%)",
+    "partOf": "Part payment of quotation {{no}} ({{pct}}%)",
     "corrects": "Corrects invoice {{no}}",
     "correctedBy": "Corrected by",
     "correct": "Correct invoice",
@@ -1270,7 +1276,14 @@
     "correctDone": "Corrected",
     "correctDoneHint": "Credit note {{cn}} cancels the old invoice. Corrected invoice: {{inv}}.",
     "addLine": "Add line",
-    "service": "Service"
+    "service": "Service",
+    "remainingAmount": "{{amount}} left to pay",
+    "paymentSaved": "Payment saved",
+    "depositSaved": "Money added to the account",
+    "refundSaved": "Refund saved",
+    "savePayment": "Save",
+    "payments": "Payments",
+    "noPayments": "No payments yet."
   },
   "reports": {
     "groups": {
@@ -1491,7 +1504,7 @@
       "naskh": "Noto Naskh (traditional)"
     },
     "current": "In use",
-    "sample": "مرحبًا بكم في عيادة اللؤلؤة البيضاء",
+    "sample": "مرحبًا بكم في عيادة فيرتيكا",
     "language": "Language",
     "theme": "Theme",
     "light": "Light",

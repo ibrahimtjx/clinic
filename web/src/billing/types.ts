@@ -75,6 +75,8 @@ export interface BillingDoc extends Totals {
   // quotation
   quotation_no?: string;
   valid_until?: string | null;
+  order_id?: number | null;
+  order_status?: string | null;
   // payment order
   order_no?: string;
   quotation_id?: number | null;

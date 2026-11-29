@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { signIn } from './helpers';
+import { required, signIn } from './helpers';
 
 test('send from the profile, then call, start and finish; totals update', async ({ page }) => {
   await signIn(page, 'reception');
@@ -8,7 +8,13 @@ test('send from the profile, then call, start and finish; totals update', async 
   await page.goto('/patients');
   await page.getByTestId('new-patient').click();
   const name = `مراجع ${Date.now().toString().slice(-6)}`;
-  await page.getByTestId('new-patient-form').locator('input[name="name_ar"]').fill(name);
+  const form = page.getByTestId('new-patient-form');
+  const req = required();
+  await form.locator('input[name="name_ar"]').fill(name);
+  await form.locator('input[name="national_id"]').fill(req.national_id);
+  await form.locator('input[name="mobile"]').fill(req.mobile);
+  await form.getByTestId('dob').fill('15/01/1990');
+  await form.locator('input[name="name_ar"]').click();
   await page.getByTestId('new-patient-form').locator('button[type="submit"]').click();
   await expect(page.getByTestId('patient-header')).toContainText(name);
 

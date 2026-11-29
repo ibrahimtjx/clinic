@@ -168,8 +168,8 @@ def _seed_dev_master(db) -> None:
         db,
         "clinic",
         ClinicInfo(
-            name_ar="اللؤلؤة البيضاء",
-            name_en="White Pearl",
+            name_ar="فيرتيكا",
+            name_en="Vertica",
             phone="0110000000",
         ),
         user_id=None,

@@ -190,12 +190,12 @@ def revenue(db: Session, f: Filters) -> Report:
                     "vat": sign * (money(r.vat * amount / r.total) if r.total else Z),
                 }
             )
+    # Owner, 2026-11-29: invoices only; payments are shown by their invoice, not a receipt number.
     detail = Section(
         "detail",
-        "المقبوضات",
-        "Receipts",
+        "المدفوعات",
+        "Payments",
         [
-            Col("receipt_no", "رقم السند", "Receipt no."),
             Col("kind_ar", "النوع", "Type"),
             Col("invoice_no", "رقم الفاتورة", "Invoice no."),
             Col("at", "التاريخ والوقت", "Date and time", "datetime"),

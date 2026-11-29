@@ -103,9 +103,23 @@ def test_referral_sources_list_and_patient(client, make_user):
     new = client.post(
         "/referral-sources", json={"name_ar": "لوحة إعلانية", "name_en": "Billboard"}
     ).json()
-    p = client.post("/patients", json={"name_ar": "مريض جديد", "referral_source_id": new["id"]})
-    assert p.status_code == 201 and p.json()["referral_source_id"] == new["id"]
-    bad = client.post("/patients", json={"name_ar": "مريض آخر", "referral_source_id": 999999})
+    req = {"national_id": "1044444444", "mobile": "0554444444", "dob": "1985-02-02"}
+    tiktok = sources[0]["id"]
+    # Owner, 2026-11-29: several sources can be ticked; each is counted in the report.
+    p = client.post(
+        "/patients",
+        json={**req, "name_ar": "مريض جديد", "referral_source_ids": [new["id"], tiktok, tiktok]},
+    )
+    assert p.status_code == 201 and p.json()["referral_source_ids"] == [new["id"], tiktok]
+    bad = client.post(
+        "/patients",
+        json={
+            **req,
+            "name_ar": "مريض آخر",
+            "referral_source_ids": [999999],
+            "allow_duplicate": True,
+        },
+    )
     assert bad.json()["detail"]["code"] == "unknown_referral_source"
     rep = client.get(
         "/reports/new_patients", params={"date_from": "2026-01-01", "date_to": "2027-12-30"}

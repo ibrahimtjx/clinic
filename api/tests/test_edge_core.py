@@ -9,20 +9,31 @@ from app.models import Doctor, Patient
 from tests.conftest import login
 from tests.test_appointments import MON, SUN, at, book, setup, status_id  # noqa: F401
 
-
 # ---------------------------------------------------------------- patients
+REQ = {"national_id": "1033333333", "mobile": "0553333333", "dob": "1990-01-01"}
+
+
 def test_patient_edge_values(client, setup, db):
     login(client, "amal")
     future = (date.today() + timedelta(days=3)).isoformat()
-    r = client.post("/patients", json={"name_ar": "مولود المستقبل", "dob": future})
+    r = client.post("/patients", json={**REQ, "name_ar": "مولود المستقبل", "dob": future})
     assert r.status_code == 422, ("future dob", r.text)
-    r = client.post("/patients", json={"name_ar": "معمر", "dob": "1850-01-01"})
+    r = client.post("/patients", json={**REQ, "name_ar": "معمر", "dob": "1850-01-01"})
     assert r.status_code == 422, ("dob 1850", r.text)
-    p = client.post("/patients", json={"name_ar": "سارة علي"}).json()
+    p = client.post("/patients", json={**REQ, "name_ar": "سارة علي"}).json()
     r = client.patch(f"/patients/{p['id']}", json={"version": p["version"], "name_ar": ""})
     assert r.status_code == 422, ("empty name on update", r.text)
     r = client.patch(f"/patients/{p['id']}", json={"version": p["version"], "name_ar": "  "})
     assert r.status_code == 422, ("blank name on update", r.text)
+    # Owner, 2026-11-29: ID, date of birth and mobile are required and cannot be cleared.
+    for k in ("national_id", "dob", "mobile"):
+        body = {**REQ, "name_ar": "ناقص"}
+        body.pop(k)
+        assert client.post("/patients", json=body).status_code == 422, k
+        r = client.patch(f"/patients/{p['id']}", json={"version": p["version"], k: None})
+        assert r.status_code == 422, ("cleared", k)
+    for bad in ({"national_id": "123456789"}, {"mobile": "055123456"}, {"mobile": "05512345678"}):
+        assert client.post("/patients", json={**REQ, "name_ar": "خطأ", **bad}).status_code == 422
 
 
 def test_patient_search_with_special_characters(client, setup):
@@ -37,8 +48,13 @@ def test_patient_search_with_special_characters(client, setup):
 def test_duplicate_national_id_on_update_is_flagged(client, setup):
     # Like on registration, a duplicate is a warning (the edit form asks /duplicates), not a block.
     login(client, "amal")
-    a = client.post("/patients", json={"name_ar": "أحمد", "national_id": "1011111111"}).json()
-    b = client.post("/patients", json={"name_ar": "خالد", "national_id": "1022222222"}).json()
+    a = client.post(
+        "/patients", json={**REQ, "name_ar": "أحمد", "national_id": "1011111111"}
+    ).json()
+    b = client.post(
+        "/patients",
+        json={**REQ, "name_ar": "خالد", "national_id": "1022222222", "allow_duplicate": True},
+    ).json()
     dups = client.get(
         "/patients/duplicates", params={"national_id": "1011111111", "exclude_id": b["id"]}
     ).json()

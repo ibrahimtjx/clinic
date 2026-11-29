@@ -11,7 +11,7 @@ import { DentalPrint } from '../print/DentalPrint';
 import { ReportPrint } from '../print/ReportPrint';
 import { ReportsPage } from '../reports/ReportsPage';
 import { ClosingPrint, CreditNotePrint, InvoicePrint, ReceiptPrint } from '../print/LedgerPrint';
-import { AppointmentSlip, DaySchedule, TestPrint } from '../print/PrintPages';
+import { AppointmentSlip, DaySchedule, PatientAppointmentsPrint, TestPrint } from '../print/PrintPages';
 import { NotFoundPage, RouteErrorPage } from '../pages/ErrorPages';
 import { HomePage } from '../pages/HomePage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
@@ -26,6 +26,7 @@ export const routes = [
   // Print pages render without the app shell.
   { path: '/print/slip/:id', element: <AppointmentSlip /> },
   { path: '/print/day', element: <DaySchedule /> },
+  { path: '/print/patient-appointments/:id', element: <PatientAppointmentsPrint /> },
   { path: '/print/dental/:id', element: <DentalPrint /> },
   { path: '/print/billing/:kind/:id', element: <BillingPrint /> },
   { path: '/print/invoice/:id', element: <InvoicePrint /> },

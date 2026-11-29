@@ -30,7 +30,7 @@ import { PhraseTextarea } from '../components/PhraseTextarea';
 import { UnsavedChangesModal } from '../components/UnsavedChangesModal';
 import { api, ApiError } from '../lib/api';
 import { errorMessage } from '../lib/errors';
-import { formatTime, SAUDI_MOBILE } from '../lib/format';
+import { formatTime, parseTypedDate, SAUDI_MOBILE } from '../lib/format';
 import { nameOf, useDoctors, useServices, useStatuses, useVisitTypes } from '../master/queries';
 import { useQuickSearch } from '../patients/queries';
 import type { Patient } from '../patients/types';
@@ -301,6 +301,7 @@ export function AppointmentDrawer({
               <DateInput
                 label={t('sample.date')}
                 valueFormat="DD/MM/YYYY"
+                dateParser={parseTypedDate}
                 value={dayjs(form.date).toDate()}
                 onChange={(d) => d && set('date', dayjs(d).format('YYYY-MM-DD'))}
                 required

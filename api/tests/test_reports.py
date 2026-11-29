@@ -204,7 +204,7 @@ def test_excel_export_bilingual_and_audited(client, setup, make_user, db):
     ws = load_workbook(BytesIO(res.content)).active
     values = [c.value for row in ws.iter_rows() for c in row if c.value is not None]
     assert "Revenue report" in " ".join(str(v) for v in values if isinstance(v, str))
-    assert "رقم السند\nReceipt no." in values and 1380.0 in values and -1380.0 in values
+    assert "رقم الفاتورة\nInvoice no." in values and 1380.0 in values and -1380.0 in values
     assert ws.sheet_view.rightToLeft is False
     ar = load_workbook(BytesIO(client.get("/reports/revenue/excel", params=RANGE).content)).active
     assert ar.sheet_view.rightToLeft is True

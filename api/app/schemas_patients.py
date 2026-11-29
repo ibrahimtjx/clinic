@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_validator, model_validator
 
 from app.schemas_master import _Out
 
@@ -54,7 +54,7 @@ class _PatientFields(BaseModel):
     sms_opt_out: bool | None = None
     chronic_diseases: str | None = Field(None, max_length=2000)
     allergies: str | None = Field(None, max_length=2000)
-    referral_source_id: int | None = None
+    referral_source_ids: list[int] | None = Field(None, max_length=20)
     notes: str | None = Field(None, max_length=4000)
     insurance: InsuranceIn | None = None
 
@@ -95,6 +95,10 @@ class _PatientFields(BaseModel):
 
 class PatientCreate(_PatientFields):
     name_ar: str = Field(min_length=2, max_length=200)
+    # Owner, 2026-11-29: ID, name, date of birth and mobile are required for a new patient.
+    national_id: str
+    dob: date
+    mobile: str
     # SPEC 5.3: warn on a duplicate ID or mobile; the user may confirm and continue.
     allow_duplicate: bool = False
 
@@ -102,6 +106,18 @@ class PatientCreate(_PatientFields):
 class PatientUpdate(_PatientFields):
     version: int
     clear_insurance: bool = False
+
+    @model_validator(mode="after")
+    def _keep_required(self):
+        # Older records may lack them, but once given they cannot be cleared.
+        cleared = [
+            k
+            for k in ("national_id", "dob", "mobile")
+            if k in self.model_fields_set and getattr(self, k) is None
+        ]
+        if cleared:
+            raise ValueError(f"{', '.join(cleared)} cannot be cleared")
+        return self
 
 
 class HealthIn(BaseModel):
@@ -179,7 +195,7 @@ class PatientOut(BaseModel):
     sms_opt_out: bool
     chronic_diseases: str
     allergies: str
-    referral_source_id: int | None
+    referral_source_ids: list[int]
     notes: str
     balance: MoneyOut
     deposit_balance: MoneyOut

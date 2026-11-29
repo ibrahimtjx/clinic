@@ -248,11 +248,20 @@ class DocOutBase(TotalsOut):
 class QuotationOut(DocOutBase):
     quotation_no: str
     valid_until: date | None
+    # Once sent to reception the quotation is the bill: its (hidden) payment order and invoices.
+    order_id: int | None = None
+    order_status: str | None = None
+    sent_at: datetime | None = None
+    reception_note: str = ""
+    paid_amount: Money = Decimal(0)
+    remaining: Money = Decimal(0)
+    invoices: list[dict] = []
 
 
 class PaymentOrderOut(DocOutBase):
     order_no: str
     quotation_id: int | None
+    quotation_no: str | None = None
     installment_id: int | None
     reception_note: str
     sent_at: datetime | None
@@ -276,8 +285,25 @@ def _doc_out(
     names = _names(db, {doc.created_by, getattr(doc, "sent_by", None)})
     o.patient_name_ar, o.patient_name_en, o.patient_file_no = pt.name_ar, pt.name_en, pt.file_no
     o.created_by_name = names.get(doc.created_by)
+    if kind == "quotation":
+        po = db.scalar(
+            select(PaymentOrder)
+            .where(PaymentOrder.quotation_id == doc.id, PaymentOrder.deleted_at.is_(None))
+            .order_by(PaymentOrder.id.desc())
+            .limit(1)
+        )
+        if po is not None:
+            bill = _doc_out(db, po, "payment_order", with_lines=False)
+            o.order_id, o.order_status, o.sent_at = po.id, po.status, po.sent_at
+            o.reception_note, o.paid_amount = po.reception_note, po.paid_amount
+            o.remaining = bill.remaining if po.status != "sent" else po.patient_share
+            o.invoices = bill.invoices
     if kind == "payment_order":
         o.sent_by_name = names.get(doc.sent_by)
+        if doc.quotation_id:
+            o.quotation_no = db.scalar(
+                select(Quotation.quotation_no).where(Quotation.id == doc.quotation_id)
+            )
         invs = db.execute(
             select(Invoice.id, Invoice.invoice_no, Invoice.patient_share, Invoice.issued_at)
             .where(Invoice.payment_order_id == doc.id)
@@ -471,7 +497,55 @@ def convert_to_payment_order(
     return _doc_out(db, po, "payment_order")
 
 
-# Declared after /convert so that path is not taken for an action.
+class ToReceptionIn(BaseModel):
+    version: int
+    reception_note: str = Field("", max_length=1000)
+
+
+@router.post("/quotations/{qid}/send-to-reception", response_model=QuotationOut)
+def quotation_to_reception(
+    qid: int, body: ToReceptionIn, db: DbSession, p: Principal = QEdit
+) -> QuotationOut:
+    """Owner, 2026-11-29: one step from quotation to reception. The quotation becomes the bill
+    (a payment order is made and sent behind the scenes); each payment then issues an invoice."""
+    q = _get_q(db, qid, p, write=True)
+    _expire(db, q)
+    check_version(q.version, body.version, updater_name(db, q), q.updated_at)
+    if q.status not in ("draft", "sent", "accepted"):
+        db.commit()
+        raise _err("document_closed", status.HTTP_409_CONFLICT, status=q.status)
+    lines = [
+        LineIn(
+            service_id=ln.service_id,
+            description_ar=ln.description_ar,
+            description_en=ln.description_en,
+            price=ln.price,
+            qty=ln.qty,
+            discount_amount=ln.discount_amount,
+            discount_pct=ln.discount_pct,
+            teeth=ln.teeth,
+        )
+        for ln in documents.lines_of(db, "quotation", q.id)
+    ]
+    choice = InsuranceChoice(
+        use_insurance=q.insurance is not None, class_id=(q.insurance or {}).get("class_id")
+    )
+    po = _new_po(
+        db, q.patient_id, q.doctor_id, q.plan_id, q.notes, lines, choice, p, quotation_id=q.id
+    )
+    po.status = "sent"
+    po.sent_at = db.scalar(select(func.now()))
+    po.sent_by = p.user.id
+    po.reception_note = body.reception_note.strip()
+    q.status = "converted"
+    q.updated_by = p.user.id
+    q.updated_at = func.now()
+    db.commit()
+    db.refresh(q)
+    return _doc_out(db, q, "quotation")
+
+
+# Declared after /convert and /send-to-reception so those paths are not taken for an action.
 @router.post("/quotations/{qid}/{action}", response_model=QuotationOut)
 def quotation_action(
     qid: int,

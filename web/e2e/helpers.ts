@@ -12,6 +12,12 @@ export async function signIn(page: Page, username = 'admin', password = DEV_PASS
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'online');
 }
 
+/** The fields every new patient needs (owner, 2026-11-29): a 10-digit ID and mobile, a date of birth. */
+export function required(): { national_id: string; mobile: string; dob: string } {
+  const n = String(Date.now() + Math.floor(Math.random() * 1000)).slice(-8);
+  return { national_id: `19${n}`, mobile: `05${n}`, dob: '1990-01-15' };
+}
+
 /** A new patient whose usual doctor is `doctorUser`'s doctor (doctors see only their own patients). */
 export async function ownPatient(baseURL: string | undefined, doctorUser: string, name: string): Promise<{ id: number; name_ar: string }> {
   const { request } = await import('@playwright/test');
@@ -21,7 +27,7 @@ export async function ownPatient(baseURL: string | undefined, doctorUser: string
   const dr = { Authorization: `Bearer ${await token(doctorUser)}` };
   const me = await (await api.get('/api/auth/me', { headers: dr })).json();
   const doc = (await (await api.get('/api/doctors', { headers: desk })).json()).find((d: { user_id: number | null }) => d.user_id === me.id);
-  const pt = await (await api.post('/api/patients', { headers: desk, data: { name_ar: name, allow_duplicate: true, default_doctor_id: doc.id } })).json();
+  const pt = await (await api.post('/api/patients', { headers: desk, data: { ...required(), name_ar: name, allow_duplicate: true, default_doctor_id: doc.id } })).json();
   await api.dispose();
   return pt;
 }

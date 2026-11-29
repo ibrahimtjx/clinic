@@ -28,6 +28,7 @@ def new(client, **kw):
         "name_en": "Sara Ahmed Alotaibi",
         "mobile": "0551234567",
         "national_id": "1012345678",
+        "dob": "1990-05-01",
         **kw,
     }
     return client.post("/patients", json=body)

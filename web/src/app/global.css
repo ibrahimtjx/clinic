@@ -7,3 +7,24 @@ body {
 [lang='ar'] body {
   line-height: 1.6;
 }
+
+/*
+ * Printouts (owner, 2026-11-29): no web address (e.g. "localhost") or date at the page edges.
+ * Browsers print their own header and footer in the page margin unless the page fills that
+ * margin itself, so the bottom margin carries the page number instead.
+ */
+@media print {
+  @page {
+    margin: 10mm;
+    @top-left { content: ''; }
+    @top-center { content: ''; }
+    @top-right { content: ''; }
+    @bottom-left { content: ''; }
+    @bottom-center {
+      content: counter(page) ' / ' counter(pages);
+      font-size: 8pt;
+      color: #666;
+    }
+    @bottom-right { content: ''; }
+  }
+}

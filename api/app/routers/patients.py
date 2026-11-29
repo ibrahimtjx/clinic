@@ -262,9 +262,9 @@ def _check_class(db: Session, ins) -> None:
 
 
 def _check_refs(
-    db: Session, doctor_id: int | None, company_id: int | None, source_id: int | None = None
+    db: Session, doctor_id: int | None, company_id: int | None, source_ids: list[int] | None = None
 ) -> None:
-    if source_id is not None:
+    for source_id in source_ids or []:
         r = db.get(ReferralSource, source_id)
         if r is None or r.deleted_at is not None:
             raise _err("unknown_referral_source")
@@ -294,10 +294,11 @@ def create_patient(
         db,
         body.default_doctor_id,
         body.insurance.company_id if body.insurance else None,
-        body.referral_source_id,
+        body.referral_source_ids,
     )
     _check_class(db, body.insurance)
     data = body.model_dump(exclude={"allow_duplicate", "insurance"}, exclude_none=True)
+    data["referral_source_ids"] = list(dict.fromkeys(data.get("referral_source_ids") or []))
     patient = Patient(**data, created_by=p.user.id, updated_by=p.user.id)
     if body.insurance:
         patient.insurance = PatientInsurance(
@@ -335,9 +336,11 @@ def update_patient(
         db,
         fields.get("default_doctor_id"),
         body.insurance.company_id if body.insurance else None,
-        fields.get("referral_source_id"),
+        fields.get("referral_source_ids"),
     )
     _check_class(db, body.insurance)
+    if "referral_source_ids" in fields:
+        fields["referral_source_ids"] = list(dict.fromkeys(fields["referral_source_ids"] or []))
     for k, v in fields.items():
         # Clearing a text field stores an empty string; nullable columns store NULL.
         setattr(
