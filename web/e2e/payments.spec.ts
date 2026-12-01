@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { signIn } from './helpers';
 
 test('reception collects a split payment, cashier credits the invoice, reception closes the shift', async ({ page, browser }) => {
-  // Doctor side (admin): a payment order sent to reception.
+  // Doctor side (admin): a quotation sent straight to reception.
   await signIn(page, 'admin');
   await page.goto('/patients');
   await page.getByTestId('patient-search').fill('خالد');
@@ -11,12 +11,14 @@ test('reception collects a split payment, cashier credits the invoice, reception
   await expect(row.locator('mark').first()).toBeVisible();
   await row.click();
   await page.getByTestId('tab-billing').click();
-  await page.getByTestId('new-payment-order').click();
+  await expect(page.getByTestId('new-payment-order')).toHaveCount(0); // no payment orders (owner, 2026-11-29)
+  await page.getByTestId('new-quotation').click();
   await page.getByTestId('line-service-0').fill('DN005');
   await page.getByRole('option', { name: /DN005/ }).click();
   await expect(page.getByTestId('line-0').locator('td').nth(6)).not.toHaveText('—');
-  await page.getByTestId('send-to-reception').click();
-  await expect(page.getByTestId('doc-number')).toContainText(/^PO-/);
+  await page.getByTestId('quotation-to-reception').click();
+  await expect(page.getByTestId('doc-status')).toHaveText('أُرسل للاستقبال');
+  await expect(page.getByTestId('doc-number')).toContainText(/^Q-/);
   const orderNo = await page.getByTestId('doc-number').innerText();
 
   // Reception: inbox → collect with cash + Mada.
@@ -34,6 +36,8 @@ test('reception collects a split payment, cashier credits the invoice, reception
   await reception.getByTestId('confirm-collect').click();
   await expect(reception.getByTestId('issued-invoice-no')).toContainText(/^INV-\d{4}-\d{6}$/);
   const invoiceNo = await reception.getByTestId('issued-invoice-no').innerText();
+  // Invoices only: no receipt to print (owner, 2026-11-29).
+  await expect(reception.getByTestId('print-receipt')).toHaveCount(0);
   await reception.getByRole('button', { name: 'فتح الفاتورة' }).click();
   await expect(reception.getByTestId('invoice-state')).toHaveText('مسددة');
   const invoiceUrl = reception.url();

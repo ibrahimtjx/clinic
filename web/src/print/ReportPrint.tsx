@@ -20,7 +20,7 @@ export function ReportPrint() {
   const r = q.data;
   return (
     <PrintLayout title={r ? `${r.title_ar} / ${r.title_en}` : ''} ready={!!r} size="a4-landscape">
-      <style>{'@page { size: A4 landscape; margin: 8mm; }'}</style>
+      <style>{'@page { size: A4 landscape; margin: 8mm; @bottom-center { content: counter(page) " / " counter(pages); font-size: 8pt; color: #666; } }'}</style>
       {r && (
         <div data-testid="report-print">
           <Text size="sm" mb="xs">

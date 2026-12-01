@@ -19,6 +19,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, SoftDeleteMixin, TimestampMixin, VersionMixin
@@ -99,7 +100,10 @@ class Patient(TimestampMixin, VersionMixin, SoftDeleteMixin, Base):
     # Medical file: read only through the logged /health endpoint (SPEC 3.4).
     medications: Mapped[str] = mapped_column(Text, default="", server_default="")
     medical_history: Mapped[str] = mapped_column(Text, default="", server_default="")
-    referral_source_id: Mapped[int | None] = mapped_column(ForeignKey("referral_sources.id"))
+    # How the patient found the clinic: one or more referral sources (owner, 2026-11-29: tick boxes).
+    referral_source_ids: Mapped[list[int]] = mapped_column(
+        ARRAY(BigInteger), default=list, server_default="{}"
+    )
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
     # Maintained by billing (M8) and visits (M4–M6); read-only here.
     # What the patient owes on final invoices, and money held on account (deposits). Maintained by

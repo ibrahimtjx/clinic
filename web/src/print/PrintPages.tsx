@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 
 import { usePrefs } from '../app/preferences';
-import { useAppointmentsRange } from '../appointments/queries';
+import { useAppointmentsRange, usePatientAppointments } from '../appointments/queries';
 import { todayStr } from '../appointments/time';
 import type { Appointment } from '../appointments/types';
 import { api } from '../lib/api';
 import { formatDate, formatDateTime, formatTime } from '../lib/format';
 import { nameOf, useDoctors, useStatuses, useVisitTypes } from '../master/queries';
+import { usePatient } from '../patients/queries';
 import classes from './Print.module.css';
 import { PrintLayout } from './PrintLayout';
 
@@ -100,6 +101,68 @@ export function DaySchedule() {
           </div>
         );
       })}
+    </PrintLayout>
+  );
+}
+
+/** A patient's appointment history, newest first (owner, 2026-11-29). */
+export function PatientAppointmentsPrint() {
+  const { t } = useTranslation();
+  const { lang, digits } = usePrefs();
+  const { id } = useParams();
+  const patient = usePatient(Number(id));
+  const appts = usePatientAppointments(Number(id));
+  const doctors = useDoctors({ includeInactive: true });
+  const statuses = useStatuses({ includeInactive: true });
+  const vts = useVisitTypes({ includeInactive: true });
+  const rows = [...(appts.data ?? [])].sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+  const p = patient.data;
+  return (
+    <PrintLayout title={t('print.appointmentHistory')} ready={!!appts.data && !!p && !!statuses.data && !!doctors.data}>
+      {p && (
+        <Stack gap={2} mb="sm">
+          <Text fw={700}>
+            {nameOf(p, lang)} · {t('patients.fileNo')} {p.file_no}
+          </Text>
+          <Text size="sm">
+            {p.national_id && (
+              <>
+                {t('patients.fields.national_id')}: <span dir="ltr">{p.national_id}</span> ·{' '}
+              </>
+            )}
+            {p.mobile && (
+              <>
+                {t('patients.fields.mobile')}: <span dir="ltr">{p.mobile}</span> ·{' '}
+              </>
+            )}
+            {t('print.appointmentCount', { n: rows.length })}
+          </Text>
+        </Stack>
+      )}
+      <Table className={classes.table} withTableBorder data-testid="print-appointment-history">
+        <Table.Thead>
+          <Table.Tr>
+            <Table.Th>{t('sample.date')} / Date</Table.Th>
+            <Table.Th>{t('sample.time')} / Time</Table.Th>
+            <Table.Th>{t('appointments.doctor')} / Doctor</Table.Th>
+            <Table.Th>{t('sample.visitType')} / Type</Table.Th>
+            <Table.Th>{t('sample.status')} / Status</Table.Th>
+            <Table.Th>{t('sample.note')} / Note</Table.Th>
+          </Table.Tr>
+        </Table.Thead>
+        <Table.Tbody>
+          {rows.map((a) => (
+            <Table.Tr key={a.id}>
+              <Table.Td>{formatDate(a.starts_at, lang, digits)}</Table.Td>
+              <Table.Td>{formatTime(a.starts_at, lang, digits)}</Table.Td>
+              <Table.Td>{nameOf(doctors.data?.find((d) => d.id === a.doctor_id), lang)}</Table.Td>
+              <Table.Td>{a.visit_type_id ? nameOf(vts.data?.find((v) => v.id === a.visit_type_id), lang) : ''}</Table.Td>
+              <Table.Td>{nameOf(statuses.data?.find((s) => s.id === a.status_id), lang)}</Table.Td>
+              <Table.Td>{a.cancel_reason ? `${t('appointments.cancelReason')}: ${a.cancel_reason}` : a.note}</Table.Td>
+            </Table.Tr>
+          ))}
+        </Table.Tbody>
+      </Table>
     </PrintLayout>
   );
 }

@@ -173,13 +173,14 @@ def new_patients(db: Session, f: Filters) -> Report:
             "gender": {"male": "ذكر", "female": "أنثى"}.get(p.gender or "", ""),
             "nationality": p.nationality or "",
             "mobile": p.mobile or "",
-            "referral": sources.get(p.referral_source_id, ""),
+            "referral": "، ".join(sources.get(i, "") for i in p.referral_source_ids),
             "at": p.created_at,
             "by": users.get(p.created_by, ""),
         }
         for p in pts
     ]
-    refs = Counter(sources.get(p.referral_source_id, "—") for p in pts)
+    # A patient may tick several sources; each ticked source counts once for that patient.
+    refs = Counter(sources.get(i, "—") for p in pts for i in (p.referral_source_ids or [None]))
     ref_rows = [{"source": k, "count": v} for k, v in refs.most_common()]
     return Report(
         [

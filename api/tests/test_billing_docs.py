@@ -213,6 +213,47 @@ def test_quotation_lifecycle_and_convert(client, setup):
     )
 
 
+def test_quotation_to_reception_in_one_step(client, setup):
+    """Owner, 2026-11-29: a quotation goes straight to reception; payments issue invoices."""
+    q = client.post(
+        "/quotations",
+        json={
+            "patient_id": setup["saudi"].id,
+            "doctor_id": setup["doc"].id,
+            "lines": [line(setup["cons"])],
+        },
+    ).json()
+    assert q["status"] == "draft" and q["order_id"] is None
+    sent = client.post(
+        f"/quotations/{q['id']}/send-to-reception", json={"version": q["version"]}
+    ).json()
+    assert sent["status"] == "converted" and sent["order_status"] == "sent"
+    assert sent["remaining"] == q["patient_share"] and sent["invoices"] == []
+    # Twice is refused: the quotation is now the bill.
+    again = client.post(
+        f"/quotations/{q['id']}/send-to-reception", json={"version": sent["version"]}
+    )
+    assert again.status_code == 409
+    login(client, "amal")
+    inbox = client.get("/payment-orders", params={"status": "sent"}).json()
+    row = next(r for r in inbox if r["quotation_id"] == q["id"])
+    assert row["quotation_no"] == q["quotation_no"]
+    po = client.get(f"/payment-orders/{sent['order_id']}").json()
+    half = f"{Decimal(po['patient_share']) / 2:.2f}"
+    res = client.post(
+        f"/payment-orders/{po['id']}/collect",
+        json={
+            "version": po["version"],
+            "expected_patient_share": po["patient_share"],
+            "payments": [{"method": "cash", "amount": half}],
+        },
+    )
+    assert res.status_code == 201, res.text
+    after = client.get(f"/quotations/{q['id']}").json()
+    assert after["order_status"] == "part_paid" and len(after["invoices"]) == 1
+    assert after["remaining"] == f"{Decimal(po['patient_share']) - Decimal(half):.2f}"
+
+
 def test_quotation_expires(client, setup, db):
     q = client.post(
         "/quotations", json={"patient_id": setup["saudi"].id, "lines": [line(setup["cons"])]}

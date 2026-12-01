@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { signIn } from './helpers';
 
 const uniq = () => Date.now().toString().slice(-8);
+const MORE = /^بيانات إضافية/;
 
 test('register a patient, find them with a spelling variant, edit, open health, assign', async ({ page }) => {
   const n = uniq();
@@ -14,6 +15,17 @@ test('register a patient, find them with a spelling variant, edit, open health, 
   await form.locator('input[name="name_ar"]').fill(`فاطمة تجربة ${n}`);
   await form.locator('input[name="name_en"]').fill(`Fatimah Test ${n}`);
   await form.locator('input[name="mobile"]').fill(mobile);
+  // Required (owner, 2026-11-29): saving without an ID or date of birth is refused.
+  await form.locator('button[type="submit"]').click();
+  await expect(form.getByText('مطلوب')).toHaveCount(2);
+  await form.locator('input[name="national_id"]').fill(`1${n}9`);
+  await form.getByTestId('dob').fill('15/01/1990');
+  await form.locator('input[name="name_ar"]').click();
+  // Referral sources are tick boxes; more than one can be ticked (owner, 2026-11-29).
+  await form.getByRole('button', { name: MORE }).click();
+  const ticks = form.getByTestId('referral-source').getByRole('checkbox');
+  await ticks.nth(0).check();
+  await ticks.nth(1).check();
   await form.locator('button[type="submit"]').click();
   await expect(page.getByTestId('patient-header')).toContainText(`فاطمة تجربة ${n}`);
   const fileNo = await page.getByTestId('file-no').innerText();
@@ -30,6 +42,7 @@ test('register a patient, find them with a spelling variant, edit, open health, 
   // Personal info edit.
   await row.click();
   await page.getByTestId('tab-personal').click();
+  await expect(page.getByTestId('personal-form').getByTestId('referral-source').getByRole('checkbox', { checked: true })).toHaveCount(2);
   await page.getByTestId('personal-form').locator('input[name="emergency_name"]').fill('أخوها');
   await page.getByTestId('personal-form').locator('button[type="submit"]').click();
   await expect(page.getByText('تم الحفظ').first()).toBeVisible();

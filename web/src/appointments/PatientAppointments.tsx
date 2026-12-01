@@ -1,11 +1,12 @@
 import { Badge, Button, Card, Group, Skeleton, Stack, Table, Text } from '@mantine/core';
-import { IconCalendarEvent } from '@tabler/icons-react';
+import { IconCalendarEvent, IconPrinter } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { usePrefs } from '../app/preferences';
 import { EmptyState } from '../components/EmptyState';
 import { formatDate, formatTime } from '../lib/format';
+import { printDoc } from '../lib/print';
 import { nameOf, useDoctors, useStatuses, useVisitTypes } from '../master/queries';
 import { usePatientAppointments } from './queries';
 import { localDate } from './time';
@@ -66,6 +67,11 @@ export function PatientAppointments({ patientId }: { patientId: number }) {
   );
   return (
     <Stack data-testid="patient-appointments">
+      <Group justify="flex-end">
+        <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => void printDoc(`/print/patient-appointments/${patientId}`)} data-testid="print-appointment-history">
+          {t('print.printHistory')}
+        </Button>
+      </Group>
       <Card padding={0}>
         <Text fw={600} p="md" pb={0}>
           {t('patients.upcomingAppointments')} ({upcoming.length})

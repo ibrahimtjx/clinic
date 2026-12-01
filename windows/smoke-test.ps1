@@ -36,7 +36,7 @@ Check ((Invoke-WebRequest -UseBasicParsing http://localhost/ca.crt).Content.Leng
 Say 'Sign in, write data, PDF'
 $login = Invoke-RestMethod -Method Post https://localhost/api/auth/login -ContentType 'application/json' -Body (@{ username = 'admin'; password = $Password } | ConvertTo-Json)
 $script:H = @{ Authorization = "Bearer $($login.access_token)" }
-$p = Api Post '/patients' @{ name_ar = 'مريض اختبار ويندوز'; mobile = '0551234567'; allow_duplicate = $true }
+$p = Api Post '/patients' @{ name_ar = 'مريض اختبار ويندوز'; mobile = '0551234567'; national_id = '1055555555'; dob = '1990-01-01'; allow_duplicate = $true }
 Check ($p.file_no -ge 1) "patient created (file $($p.file_no))"
 $today = (Get-Date).ToString('yyyy-MM-dd')
 Invoke-WebRequest -UseBasicParsing -Headers $script:H "https://localhost/api/reports/new_patients/pdf?date_from=$today&date_to=$today" -OutFile report.pdf
@@ -69,7 +69,7 @@ $hl = Api Get '/system/health'
 Check ($hl.nodes.Count -ge 1 -and $hl.nodes[0].last_dump_at) 'health page shows the server and the last backup'
 
 Say 'Restore the nightly backup'
-Api Post '/patients' @{ name_ar = 'بعد النسخة'; allow_duplicate = $true } | Out-Null
+Api Post '/patients' @{ name_ar = 'بعد النسخة'; mobile = '0551234568'; national_id = '1055555556'; dob = '1991-01-01'; allow_duplicate = $true } | Out-Null
 & "$App\server\clinic-ops.cmd" restore-dump $dump.Name | Out-Host
 for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-RestMethod https://localhost/api/health).status -eq 'ok') { break } } catch {}; Start-Sleep 2 }
 $login = Invoke-RestMethod -Method Post https://localhost/api/auth/login -ContentType 'application/json' -Body (@{ username = 'admin'; password = $Password } | ConvertTo-Json)
@@ -112,4 +112,16 @@ $script:H = @{ Authorization = "Bearer $($login.access_token)" }
 Check ((Api Get '/patients?page_size=1').total -ge 400) 'patients still there after reinstall'
 netsh advfirewall firewall show rule 'name=Clinic Server (web)' | Out-Null
 Check ($LASTEXITCODE -eq 0) 'firewall rule back'
+
+Say 'Update with a new, empty database (the old data is set aside)'
+$NewPassword = 'Fresh-Database-2026!'
+Install @('/NewDatabase=1', "/AdminPassword=$NewPassword")
+Check ((Invoke-RestMethod https://localhost/api/health).status -eq 'ok') 'healthy with the new database'
+$login = Invoke-RestMethod -Method Post https://localhost/api/auth/login -ContentType 'application/json' -Body (@{ username = 'admin'; password = $NewPassword } | ConvertTo-Json)
+$script:H = @{ Authorization = "Bearer $($login.access_token)" }
+Check ((Api Get '/patients?page_size=1').total -eq 0) 'new database has no patients'
+$old = Get-ChildItem $Data -Directory -Filter 'old-*' | Select-Object -First 1
+Check ($old -and (Test-Path (Join-Path $old.FullName 'pgdata\PG_VERSION'))) "old database kept in $($old.Name)"
+Check (Get-ChildItem "$Data\backups" -Directory -Filter 'old-*') 'old backups set aside'
+Check ((Get-Content "$Data\README.txt" -Raw) -match 'Administrator:\s+admin') 'read me names the new administrator'
 Say 'All checks passed'

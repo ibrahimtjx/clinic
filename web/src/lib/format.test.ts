@@ -1,4 +1,4 @@
-import { ageParts, formatDate, formatMoney, formatTime, NATIONAL_ID, SAUDI_MOBILE } from './format';
+import { ageParts, formatDate, formatMoney, formatTime, NATIONAL_ID, parseTypedDate, SAUDI_MOBILE } from './format';
 
 // 2026-11-15 13:05 UTC = 16:05 in Riyadh (UTC+3).
 const t = '2026-11-15T13:05:00Z';
@@ -48,5 +48,17 @@ describe('validators', () => {
     expect(SAUDI_MOBILE.test('551234567')).toBe(false);
     expect(NATIONAL_ID.test('1012345678')).toBe(true);
     expect(NATIONAL_ID.test('10123')).toBe(false);
+  });
+});
+
+describe('parseTypedDate', () => {
+  it('reads day/month/year as the clinic types it, and ISO dates', () => {
+    const ymd = (d: Date | null) => d && [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+    expect(ymd(parseTypedDate('15/01/1990'))).toEqual([1990, 1, 15]);
+    expect(ymd(parseTypedDate('5-3-2001'))).toEqual([2001, 3, 5]);
+    expect(ymd(parseTypedDate('١٥/٠١/١٩٩٠'))).toEqual([1990, 1, 15]);
+    expect(ymd(parseTypedDate('1990-01-15'))).toEqual([1990, 1, 15]);
+    expect(parseTypedDate('31/02/2020')).toBeNull();
+    expect(parseTypedDate('hello')).toBeNull();
   });
 });

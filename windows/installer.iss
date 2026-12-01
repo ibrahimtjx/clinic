@@ -4,6 +4,8 @@
 ; Silent install (IT, tests):
 ;   Clinic-Server-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /AdminPassword=... [/ServerName=clinic-server]
 ;     [/AdminUser=admin] [/BackupDir=D:\ClinicBackup] [/DemoData=1]
+; Update with a new, empty database (the old data is set aside, not deleted):
+;   Clinic-Server-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NewDatabase=1 /AdminPassword=...
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -70,16 +72,32 @@ var
   SetupFailed: Boolean;
   ServerPage, AdminPage: TInputQueryWizardPage;
   BackupPage: TInputDirWizardPage;
-  DemoPage: TInputOptionWizardPage;
+  DemoPage, DbPage: TInputOptionWizardPage;
 
 function IsUpgrade(): Boolean;
 begin
   Result := FileExists(ExpandConstant('{commonappdata}\ClinicServer\config\clinic.env'));
 end;
 
+// Owner, 2026-11-29: an update can keep the clinic's data or start with a new, empty database.
+function NewDatabase(): Boolean;
+begin
+  Result := IsUpgrade() and DbPage.Values[1];
+end;
+
 procedure InitializeWizard();
 begin
-  ServerPage := CreateInputQueryPage(wpSelectDir,
+  DbPage := CreateInputOptionPage(wpSelectDir,
+    'Database', 'This PC already has the clinic system and its data.',
+    'Keep the data to update the system with everything as it is. A new, empty database starts over: ' +
+    'nothing is deleted, the old database, patient files and backups are moved to folders named "old-<date>" in ' +
+    ExpandConstant('{commonappdata}') + '\ClinicServer and in the backup folder.',
+    True, False);
+  DbPage.Add('Keep the existing data (recommended)');
+  DbPage.Add('Start with a new, empty database');
+  if ExpandConstant('{param:NewDatabase|0}') = '1' then DbPage.Values[1] := True else DbPage.Values[0] := True;
+
+  ServerPage := CreateInputQueryPage(DbPage.ID,
     'Server name', 'The name the clinic''s PCs use to reach this server.',
     'Use this PC''s network name (or a name set up in the router). The PCs open https://<name>.');
   ServerPage.Add('Server name:', False);
@@ -115,15 +133,22 @@ end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  // Updates skip the first-install questions; demo data can still be added to a test server.
-  Result := IsUpgrade() and ((PageID = ServerPage.ID) or (PageID = AdminPage.ID) or
-    (PageID = BackupPage.ID));
+  // Updates skip the first-install questions (a new database still needs its administrator);
+  // demo data can still be added to a test server.
+  if PageID = DbPage.ID then Result := not IsUpgrade()
+  else if PageID = AdminPage.ID then Result := IsUpgrade() and not NewDatabase()
+  else Result := IsUpgrade() and ((PageID = ServerPage.ID) or (PageID = BackupPage.ID));
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if CurPageID = ServerPage.ID then begin
+  if CurPageID = DbPage.ID then begin
+    if NewDatabase() and (not WizardSilent()) and (MsgBox('Start with a new, empty database?' + #13#10#13#10 +
+        'The system will have no patients, appointments or invoices. The old data is kept in an "old-<date>" folder, ' +
+        'but the system will no longer show it.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES) then
+      Result := False;
+  end else if CurPageID = ServerPage.ID then begin
     if Trim(ServerPage.Values[0]) = '' then begin
       MsgBox('Enter the server name.', mbError, MB_OK); Result := False;
     end;
@@ -193,7 +218,16 @@ begin
   if CurStep <> ssPostInstall then Exit;
   ParamsFile := ExpandConstant('{tmp}\params.json');
   if DemoPage.Values[0] then Demo := 'true' else Demo := 'false';
-  if IsUpgrade() then begin
+  if IsUpgrade() and NewDatabase() then begin
+    if (not WizardSilent()) and (Length(AdminPage.Values[2]) < 10) then RaiseException('No administrator password.');
+    SetArrayLength(Params, 1);
+    Params[0] := '{"new_database": true, ' +
+      '"admin_user": "' + JsonEscape(Trim(AdminPage.Values[0])) + '", ' +
+      '"admin_name": "' + JsonEscape(Trim(AdminPage.Values[1])) + '", ' +
+      '"admin_password": "' + JsonEscape(AdminPage.Values[2]) + '", ' +
+      '"demo_data": ' + Demo + '}';
+    SaveStringsToUTF8File(ParamsFile, Params, False);
+  end else if IsUpgrade() then begin
     SetArrayLength(Params, 1);
     Params[0] := '{"demo_data": ' + Demo + '}';
     SaveStringsToUTF8File(ParamsFile, Params, False);

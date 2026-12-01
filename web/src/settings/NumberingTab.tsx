@@ -12,6 +12,8 @@ import { useUnsavedGuard } from '../lib/useUnsavedGuard';
 import type { DocType, NumberFormat, Numbering } from '../master/types';
 
 const DOCS: DocType[] = ['quotation', 'payment_order', 'invoice', 'credit_note', 'receipt'];
+// Owner, 2026-11-29: payment orders and receipts work behind the scenes, so their numbers are not shown.
+const SHOWN: DocType[] = ['quotation', 'invoice', 'credit_note'];
 
 /** Document number formats (SPEC 10.2). Counters are read-only: numbers are never reused or skipped. */
 export function NumberingTab() {
@@ -78,7 +80,7 @@ export function NumberingTab() {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {DOCS.map((d) => (
+              {SHOWN.map((d) => (
                 <Table.Tr key={d}>
                   <Table.Td fw={500}>{t(`numbering.docs.${d}`)}</Table.Td>
                   <Table.Td>

@@ -4,6 +4,8 @@
 
     setup.ps1 -Mode install -ParamsFile params.json   first install: database, services, admin user
     setup.ps1 -Mode install                           upgrade: refresh services, start everything
+    setup.ps1 -Mode install -ParamsFile params.json   upgrade with {"new_database": true, admin_*}:
+                                                      old data set aside, a new empty database
     setup.ps1 -Mode stop                              stop all services (before files are replaced)
     setup.ps1 -Mode uninstall                         remove the services (data is kept)
 
@@ -185,19 +187,112 @@ function Restore-Missing {
   }
 }
 
+# The PostgreSQL settings the clinic needs (first install and a new, empty database).
+function Write-PgConf([string]$pgdata, [string]$pgPort) {
+  $staging = (Join-Path $Data 'wal-staging') -replace '\\', '\\'
+  Add-Content -Path (Join-Path $pgdata 'postgresql.conf') -Encoding ASCII -Value @"
+
+# ---- Clinic Server (setup.ps1)
+listen_addresses = 'localhost'
+port = $pgPort
+timezone = 'Asia/Riyadh'
+log_timezone = 'Asia/Riyadh'
+wal_level = replica
+archive_mode = on
+archive_timeout = 300
+archive_command = 'copy "%p" "$staging\\%f"'
+restore_command = 'copy "$staging\\restore\\%f" "%p"'
+"@
+}
+
+# Empty database cluster in pgdata with the clinic's password and port; leaves the service stopped.
+function New-Cluster([string]$pgPassword, [string]$pgPort) {
+  $pgdata = Join-Path $Data 'pgdata'
+  foreach ($d in 'pgdata', 'wal-staging', 'wal-staging\restore') {
+    New-Item -ItemType Directory -Force -Path (Join-Path $Data $d) | Out-Null
+  }
+  $pw = Join-Path $Config 'pg.pw'
+  [System.IO.File]::WriteAllText($pw, $pgPassword, (New-Object System.Text.ASCIIEncoding))
+  # initdb drops administrator rights (a restricted token) before it runs, so the installing user needs
+  # its own rights on the folder; Administrators-group rights alone are not enough.
+  $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  icacls $pgdata /grant "*$($me):(OI)(CI)F" | Out-Null
+  icacls $Config /grant "*$($me):(OI)(CI)F" | Out-Null
+  Invoke-Native (Join-Path $PgBin 'initdb.exe') @('-D', $pgdata, '-U', 'clinic', "--pwfile=$pw", '-E', 'UTF8', '--locale=C', '--auth=scram-sha-256') 'initdb'
+  Remove-Item $pw -Force
+  Write-PgConf $pgdata $pgPort
+  # PostgreSQL runs as Network Service; it needs its data and the WAL staging folder.
+  foreach ($d in $pgdata, (Join-Path $Data 'wal-staging')) {
+    icacls $d /grant '*S-1-5-20:(OI)(CI)F' /T /Q | Out-Null
+  }
+}
+
+function New-ClinicDb([string]$pgPassword, [string]$pgPort) {
+  Start-Service ClinicDB
+  Wait-Until { & (Join-Path $PgBin 'pg_isready.exe') -q -h 127.0.0.1 -p $pgPort; $LASTEXITCODE -eq 0 } 120 'The database'
+  $env:PGPASSWORD = $pgPassword
+  Invoke-Native (Join-Path $PgBin 'createdb.exe') @('-h', '127.0.0.1', '-p', "$pgPort", '-U', 'clinic', 'clinic') 'createdb'
+  Remove-Item Env:\PGPASSWORD
+}
+
+function New-Admin($vars, $p) {
+  Say 'Creating the administrator'
+  foreach ($k in $vars.Keys) { Set-Item -Path "Env:\$k" -Value $vars[$k] }
+  Push-Location (Join-Path $App 'api')
+  try {
+    & $Python -m app.cli create-admin --username $p.admin_user --name-ar $p.admin_name --password $p.admin_password
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the administrator (password at least 10 characters, not the username).' }
+  } finally { Pop-Location }
+}
+
+# Owner, 2026-11-29: an update can start over with a new, empty database. Nothing is deleted: the old
+# database, patient files and backups move to "old-<date>" folders (a new database's WAL and file
+# backups would otherwise share names with the old ones and be skipped).
+function Reset-Database($vars) {
+  $stamp = Get-Date -Format yyyyMMdd-HHmmss
+  $old = Join-Path $Data "old-$stamp"
+  Say "Starting a new, empty database. The old one is kept in $old"
+  New-Item -ItemType Directory -Force -Path $old | Out-Null
+  foreach ($d in 'pgdata', 'wal-staging', 'files') {
+    if (Test-Path (Join-Path $Data $d)) { Move-Item (Join-Path $Data $d) (Join-Path $old $d) }
+  }
+  $bk = $vars['BACKUP_DIR']
+  if ($bk -and (Test-Path $bk)) {
+    $oldBk = Join-Path $bk "old-$stamp"
+    foreach ($d in 'wal', 'base', 'files', 'dumps') {
+      if (Test-Path (Join-Path $bk $d)) {
+        New-Item -ItemType Directory -Force -Path $oldBk | Out-Null
+        Move-Item (Join-Path $bk $d) (Join-Path $oldBk $d)
+      }
+    }
+  }
+  New-Cluster $vars['POSTGRES_PASSWORD'] $vars['PGPORT']
+  Restore-Missing
+  New-ClinicDb $vars['POSTGRES_PASSWORD'] $vars['PGPORT']
+}
+
 # ------------------------------------------------------------------ upgrade
 if (Test-Path $EnvFile) {
   Say 'Existing clinic data found: upgrading'
   Stop-All
   $vars = Read-Env
-  Install-WinswServices
-  Restore-Missing
-  Start-All $vars
+  $up = $null
   if ($ParamsFile -and (Test-Path $ParamsFile)) {
     $up = Get-Content $ParamsFile -Raw -Encoding UTF8 | ConvertFrom-Json
-    Remove-Item $ParamsFile -Force -ErrorAction SilentlyContinue
-    if ($up.demo_data) { Add-DemoData $vars }
+    Remove-Item $ParamsFile -Force -ErrorAction SilentlyContinue   # it may hold the admin password
   }
+  Install-WinswServices
+  if ($up -and $up.new_database) { Reset-Database $vars } else { Restore-Missing }
+  Start-All $vars
+  if ($up -and $up.new_database) {
+    New-Admin $vars $up
+    $readme = Join-Path $Data 'README.txt'
+    if (Test-Path $readme) {
+      $text = (Get-Content $readme -Raw -Encoding UTF8) -replace '(?m)^Administrator:.*$', "Administrator:     $($up.admin_user)"
+      [System.IO.File]::WriteAllText($readme, $text, (New-Object System.Text.UTF8Encoding $true))
+    }
+  }
+  if ($up -and $up.demo_data) { Add-DemoData $vars }
   Test-PublicNetwork
   Say 'Upgrade done.'
   Stop-Transcript | Out-Null
@@ -249,52 +344,15 @@ $envText = "# Clinic Server settings (made by setup.ps1). Keep secret.`r`n" + ((
 [System.IO.File]::WriteAllText($vars['BACKUP_KEY_FILE'], (New-Secret 48), (New-Object System.Text.UTF8Encoding $false))
 
 Say 'Creating the database'
-$pw = Join-Path $Config 'pg.pw'
-[System.IO.File]::WriteAllText($pw, $pgPassword, (New-Object System.Text.ASCIIEncoding))
-$pgdata = Join-Path $Data 'pgdata'
-# initdb drops administrator rights (a restricted token) before it runs, so the installing user needs
-# its own rights on the folder; Administrators-group rights alone are not enough.
-$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-icacls $pgdata /grant "*$($me):(OI)(CI)F" | Out-Null
-icacls $Config /grant "*$($me):(OI)(CI)F" | Out-Null
-Invoke-Native (Join-Path $PgBin 'initdb.exe') @('-D', $pgdata, '-U', 'clinic', "--pwfile=$pw", '-E', 'UTF8', '--locale=C', '--auth=scram-sha-256') 'initdb'
-Remove-Item $pw -Force
-$staging = (Join-Path $Data 'wal-staging') -replace '\\', '\\'
-Add-Content -Path (Join-Path $pgdata 'postgresql.conf') -Encoding ASCII -Value @"
-
-# ---- Clinic Server (setup.ps1)
-listen_addresses = 'localhost'
-port = $pgPort
-timezone = 'Asia/Riyadh'
-log_timezone = 'Asia/Riyadh'
-wal_level = replica
-archive_mode = on
-archive_timeout = 300
-archive_command = 'copy "%p" "$staging\\%f"'
-restore_command = 'copy "$staging\\restore\\%f" "%p"'
-"@
-# PostgreSQL runs as Network Service; it needs its data and the WAL staging folder.
-foreach ($d in $pgdata, (Join-Path $Data 'wal-staging')) {
-  icacls $d /grant '*S-1-5-20:(OI)(CI)F' /T /Q | Out-Null
-}
-Invoke-Native (Join-Path $PgBin 'pg_ctl.exe') @('register', '-N', 'ClinicDB', '-U', 'NT AUTHORITY\NetworkService', '-D', $pgdata, '-S', 'auto', '-w') 'registering the database service'
-Start-Service ClinicDB
-Wait-Until { & (Join-Path $PgBin 'pg_isready.exe') -q -h 127.0.0.1 -p $pgPort; $LASTEXITCODE -eq 0 } 120 'The database'
-$env:PGPASSWORD = $pgPassword
-Invoke-Native (Join-Path $PgBin 'createdb.exe') @('-h', '127.0.0.1', '-p', "$pgPort", '-U', 'clinic', 'clinic') 'createdb'
-Remove-Item Env:\PGPASSWORD
+New-Cluster $pgPassword "$pgPort"
+Invoke-Native (Join-Path $PgBin 'pg_ctl.exe') @('register', '-N', 'ClinicDB', '-U', 'NT AUTHORITY\NetworkService', '-D', (Join-Path $Data 'pgdata'), '-S', 'auto', '-w') 'registering the database service'
+New-ClinicDb $pgPassword "$pgPort"
 
 Say 'Installing the services'
 Install-WinswServices
 Start-All $vars
 
-Say 'Creating the administrator'
-foreach ($k in $vars.Keys) { Set-Item -Path "Env:\$k" -Value $vars[$k] }
-Push-Location (Join-Path $App 'api')
-try {
-  & $Python -m app.cli create-admin --username $p.admin_user --name-ar $p.admin_name --password $p.admin_password
-  if ($LASTEXITCODE -ne 0) { throw 'Could not create the administrator (password at least 10 characters, not the username).' }
-} finally { Pop-Location }
+New-Admin $vars $p
 if ($p.demo_data) { Add-DemoData $vars }
 
 Say 'Trusting the clinic certificate on this PC'

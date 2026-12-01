@@ -76,3 +76,18 @@ export function ageParts(dob: Date, today: Date): { years: number; months: numbe
 export const SAUDI_MOBILE = /^05\d{8}$/;
 /** National ID or iqama: 10 digits (SPEC 5.3). */
 export const NATIONAL_ID = /^\d{10}$/;
+
+/**
+ * A date typed into a date box: day/month/year as the clinic writes it (15/01/1990, 15-1-1990,
+ * 15.01.1990, Arabic digits too) or ISO 2026-01-15. Null when it is not a real date.
+ */
+export function parseTypedDate(value: string): Date | null {
+  const s = value.trim().replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  let y: number, m: number, d: number;
+  let mt = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+  if (mt) [y, m, d] = [Number(mt[1]), Number(mt[2]), Number(mt[3])];
+  else if ((mt = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(s))) [d, m, y] = [Number(mt[1]), Number(mt[2]), Number(mt[3])];
+  else return null;
+  const date = new Date(y, m - 1, d, 12);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+}

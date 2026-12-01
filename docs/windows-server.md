@@ -84,8 +84,17 @@ On the Linux (Docker) server: `docker compose exec api python -m app.cli reset-p
 
 ## Updating
 
-Run the newer installer. It skips the setup questions (it still offers demo data, for a test server),
-keeps all data and settings, and the database is updated when the application starts.
+Run the newer installer over the old one; there is no need to uninstall first. It asks what to do
+with the data:
+
+- **Keep the existing data (recommended):** everything stays; the database is updated when the
+  application starts. It still offers demo data, for a test server.
+- **Start with a new, empty database:** asks for a new administrator and starts with no patients,
+  appointments or invoices. Nothing is deleted: the old database and patient files move to
+  `C:\ProgramData\ClinicServer\old-<date>`, and the old backups to `old-<date>` in the backup folder.
+  Use this to clear out test or demo data before the clinic starts using the system for real.
+
+Silent: `Clinic-Server-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NewDatabase=1 /AdminPassword=...`.
 
 ## Uninstalling
 

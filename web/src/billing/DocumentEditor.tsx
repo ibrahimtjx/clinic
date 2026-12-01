@@ -104,7 +104,7 @@ export function DocumentEditor() {
   const [base, setBase] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const [collecting, setCollecting] = useState(false);
+  const [collecting, setCollecting] = useState<BillingDoc | null>(null);
 
   useEffect(() => {
     if (isNew && myDoctor) setDoctorId(myDoctor.id); // the doctors list may arrive after the page
@@ -182,6 +182,30 @@ export function DocumentEditor() {
     }
   }
 
+  /** Owner, 2026-11-29: save if needed, then send the quotation to reception as the bill. */
+  async function toReception() {
+    let q = doc.data;
+    if (isNew || dirty) q = (await save()) ?? undefined;
+    if (!q) return;
+    setBusy(true);
+    try {
+      const res = await api<BillingDoc>(`/quotations/${q.id}/send-to-reception`, { method: 'POST', body: { version: q.version } });
+      qc.setQueryData(['billing', 'quotation', String(res.id)], res);
+      await qc.invalidateQueries({ queryKey: ['billing'] });
+      notifications.show({ color: 'green', icon: <IconCheck size={18} />, message: t('billing.done.send') });
+      if (isNew) navigate(`/billing/quotation/${res.id}`, { replace: true });
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startCollect() {
+    if (kind === 'payment_order' && d) return setCollecting(d);
+    if (d?.order_id) setCollecting(await api<BillingDoc>(`/payment-orders/${d.order_id}`));
+  }
+
   const guard = useUnsavedGuard(!!dirty, async () => !!(await save()));
   const svcOptions = useMemo(() => (services.data ?? []).map((s) => ({ value: String(s.id), label: `${s.code} · ${nameOf(s, lang)}` })), [services.data, lang]);
   const pt = patient.data;
@@ -196,6 +220,10 @@ export function DocumentEditor() {
   if (!isNew && doc.isError) return <Alert color="red">{errorMessage(t, doc.error, lang)}</Alert>;
   const d = doc.data;
   const number = d?.quotation_no ?? d?.order_no;
+  // A quotation sent to reception is the bill: its status and invoices come from the hidden order.
+  const billStatus = kind === 'quotation' ? d?.order_status : d?.status;
+  const billInvoices = d?.invoices;
+  const shownStatus = kind === 'quotation' && d?.order_status && d.order_status !== 'sent' ? d.order_status : d?.status;
   const fm = (v: string | undefined) => (v ? formatMoney(v, lang, digits) : '—');
   const ins = shown?.insurance ?? null;
 
@@ -210,7 +238,16 @@ export function DocumentEditor() {
               {number}
             </Badge>
           )}
-          {d && <Badge color={STATUS_COLOR[d.status]}>{t(`billing.status.${d.status}`)}</Badge>}
+          {d && shownStatus && (
+            <Badge color={STATUS_COLOR[shownStatus]} data-testid="doc-status">
+              {t(`billing.status.${shownStatus}`)}
+            </Badge>
+          )}
+          {kind === 'quotation' && d?.order_status === 'part_paid' && d.remaining && (
+            <Badge color="yellow" variant="light">
+              {t('ledger.remainingAmount', { amount: fm(d.remaining) })}
+            </Badge>
+          )}
         </Group>
         {d && (
           <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => void printDoc(`/print/billing/${kind}/${d.id}`)}>
@@ -411,30 +448,26 @@ export function DocumentEditor() {
               {t('billing.saveDraft')}
             </Button>
           )}
+          {kind === 'quotation' && editable && can('quotation.edit') && (
+            <Button leftSection={<IconSend size={16} />} onClick={() => void toReception()} loading={busy} disabled={apiLines.length === 0} data-testid="quotation-to-reception">
+              {t('billing.quotationToReception')}
+            </Button>
+          )}
           {kind === 'payment_order' && editable && (!d || d.status === 'draft') && (
             <Button leftSection={<IconSend size={16} />} onClick={() => void (d ? action('send') : save().then((x) => x && action('send', {}, x)))} loading={busy} disabled={apiLines.length === 0} data-testid="send-to-reception">
               {t('billing.sendToReception')}
             </Button>
           )}
-          {kind === 'payment_order' && d?.status === 'sent' && can('payment.collect') && (
-            <Button color="green" leftSection={<IconCash size={16} />} onClick={() => setCollecting(true)} data-testid="collect-order">
+          {can('payment.collect') && billStatus && ['sent', 'part_paid'].includes(billStatus) && (
+            <Button color="green" leftSection={<IconCash size={16} />} onClick={() => void startCollect()} data-testid="collect-order">
               {t('ledger.collect')}
             </Button>
           )}
-          {kind === 'payment_order' && d?.status === 'paid' && d.invoice_id && (
-            <Button variant="light" component={Link} to={`/billing/invoice/${d.invoice_id}`} leftSection={<IconFileInvoice size={16} />} data-testid="open-invoice">
-              {t('ledger.invoice')} <span dir="ltr" style={{ marginInlineStart: 4 }}>{d.invoice_no}</span>
+          {(billInvoices ?? []).map((inv) => (
+            <Button key={inv.id} variant="light" component={Link} to={`/billing/invoice/${inv.id}`} leftSection={<IconFileInvoice size={16} />} data-testid="open-invoice">
+              {t('ledger.invoice')} <span dir="ltr" style={{ marginInlineStart: 4 }}>{inv.invoice_no}</span>
             </Button>
-          )}
-          {kind === 'quotation' && d && can('quotation.edit') && ['draft', 'sent', 'accepted'].includes(d.status) && (
-            <>
-              {d.status === 'draft' && <Button variant="light" onClick={() => void action('send')}>{t('billing.markSent')}</Button>}
-              {d.status !== 'accepted' && <Button variant="light" color="green" onClick={() => void action('accept')}>{t('billing.accept')}</Button>}
-              <Button leftSection={<IconFileInvoice size={16} />} onClick={() => void action('convert')} data-testid="convert">
-                {t('billing.convert')}
-              </Button>
-            </>
-          )}
+          ))}
           {d && can('quotation.edit') && ['draft', 'sent'].includes(d.status) && (
             <Button variant="subtle" color="red" onClick={() => void action('cancel')}>
               {t('common.cancel')}
@@ -453,7 +486,7 @@ export function DocumentEditor() {
           </Stack>
         </Card>
       </Group>
-      <CollectModal order={collecting && d ? d : null} onClose={() => setCollecting(false)} />
+      <CollectModal order={collecting} onClose={() => setCollecting(null)} />
     </Stack>
   );
 }

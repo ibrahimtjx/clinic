@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 
@@ -22,7 +22,7 @@ const patient = (over: Partial<Patient> = {}): Patient => ({
   id: 7, file_no: 1007, secondary_file_no: null, name_ar: 'فاطمة علي الشمري', name_en: 'Fatimah Ali Alshammari',
   national_id: '1000000007', nationality: 'SA', gender: 'female', dob: '1990-01-15', mobile: '0551000007', phone: null,
   emergency_name: null, emergency_phone: null, default_doctor_id: null, is_external: false, sms_opt_out: false,
-  chronic_diseases: 'سكري', allergies: 'بنسلين', referral_source_id: null, notes: '', balance: '350.00', last_visit_at: null,
+  chronic_diseases: 'سكري', allergies: 'بنسلين', referral_source_ids: [], notes: '', balance: '350.00', last_visit_at: null,
   created_at: '2026-11-01T10:00:00+03:00', created_by: 1, is_active: true, version: 3, updated_at: '', deleted_at: null,
   insurance: { company_id: 1, policy_no: 'P1', class_name: 'A', membership_no: '', expiry: null, company_name_ar: 'التعاونية', company_name_en: 'Tawuniya' },
   ...over,
@@ -67,9 +67,19 @@ describe('patient list', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByTestId('new-patient'));
     const form = await screen.findByTestId('new-patient-form');
+    // Owner, 2026-11-29: ID, name, date of birth and mobile are required; ID and mobile 10 digits.
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await within(form).findAllByText('Required')).toHaveLength(3);
+    expect(api.calls.filter((c) => c.path === '/api/patients' && c.method === 'POST')).toHaveLength(0);
     await user.type(form.querySelector('input[name="name_ar"]')!, 'فاطمة أخرى');
+    await user.type(form.querySelector('input[name="national_id"]')!, '10123');
     await user.type(form.querySelector('input[name="mobile"]')!, '0551000007');
+    await user.type(screen.getByTestId('dob'), '01/05/1990');
+    await user.click(form.querySelector('input[name="name_ar"]')!);
     expect(await screen.findByTestId('duplicate-alert')).toHaveTextContent('File no. 1007');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await within(form).findByText(/10 digits/i)).toBeInTheDocument();
+    await user.type(form.querySelector('input[name="national_id"]')!, '45678');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(await screen.findByRole('button', { name: 'Register a new patient anyway' }));
     expect(await screen.findByTestId('file-no')).toHaveTextContent('1009');

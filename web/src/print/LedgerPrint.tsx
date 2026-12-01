@@ -61,7 +61,7 @@ export function InvoicePrint() {
               <Text size="sm">التاريخ / Date: {formatDateTime(inv.issued_at, lang, digits)}</Text>
               {Number(inv.portion) < 1 && (
                 <Text size="sm" data-testid="print-part-payment">
-                  دفعة جزئية من الفاتورة المبدئية / Part payment of bill <span dir="ltr">{inv.order_no}</span> ({(Number(inv.portion) * 100).toFixed(1)}%)
+                  دفعة جزئية من عرض السعر / Part payment of quotation <span dir="ltr">{inv.quotation_no ?? inv.order_no}</span> ({(Number(inv.portion) * 100).toFixed(1)}%)
                 </Text>
               )}
               {inv.corrects_invoice_no && (
@@ -135,7 +135,7 @@ export function InvoicePrint() {
           {inv.saudi && <Text size="xs">مواطن سعودي: معفى من ضريبة القيمة المضافة على الخدمات الصحية / Saudi citizen: healthcare VAT exempt</Text>}
           {inv.notes && <Text size="sm">{inv.notes}</Text>}
           <Text size="xs" c="dimmed">
-            {inv.issued_by_name} · {inv.order_no}
+            {inv.issued_by_name} · {inv.quotation_no ?? inv.order_no}
           </Text>
         </Stack>
       )}

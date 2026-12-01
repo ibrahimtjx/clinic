@@ -1,5 +1,5 @@
 import { Alert, Button, Divider, Group, Modal, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core';
-import { IconCash, IconCheck, IconFileInvoice, IconPrinter, IconReceipt } from '@tabler/icons-react';
+import { IconCash, IconCheck, IconFileInvoice, IconPrinter } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ import type { BillingDoc } from './types';
 /** Print a document page: silently in the desktop app, via the preview in a browser. */
 export const openPrint = (path: string) => void printDoc(path);
 
-/** Reception takes payment for a payment order: issues the final invoice and receipt (SPEC 10.5). */
+/** Reception takes payment for a quotation sent to it: each payment issues an invoice (owner, 2026-11-29: invoices only, no receipts). */
 export function CollectModal({ order, onClose }: { order: BillingDoc | null; onClose: () => void }) {
   return (
     <Modal opened={!!order} onClose={onClose} title={<CollectTitle order={order} />} size="lg" closeOnClickOutside={false}>
@@ -33,7 +33,7 @@ function CollectTitle({ order }: { order: BillingDoc | null }) {
     <Group gap="xs">
       <IconCash size={20} />
       <Text fw={600}>
-        {t('ledger.collect')} <span dir="ltr">{order?.order_no}</span>
+        {t('ledger.collect')} <span dir="ltr">{order?.quotation_no ?? order?.order_no}</span>
       </Text>
     </Group>
   );
@@ -108,12 +108,6 @@ function CollectForm({ order: initial, onClose }: { order: BillingDoc; onClose: 
         <Alert color="green" icon={<IconCheck />} title={t('ledger.invoiceIssued')}>
           <Text size="sm">
             {t('ledger.invoiceNo')}: <b dir="ltr" data-testid="issued-invoice-no">{done.invoice.invoice_no}</b>
-            {done.receipt && (
-              <>
-                {' · '}
-                {t('ledger.receiptNo')}: <b dir="ltr">{done.receipt.receipt_no}</b>
-              </>
-            )}
           </Text>
           {done.receipt?.balance_after && toCents(done.receipt.balance_after) > 0 && <Text size="sm">{t('ledger.balanceNow', { amount: fm(done.receipt.balance_after) })}</Text>}
           {toCents(done.remaining) > 0 && (
@@ -126,11 +120,6 @@ function CollectForm({ order: initial, onClose }: { order: BillingDoc; onClose: 
           <Button leftSection={<IconPrinter size={16} />} onClick={() => openPrint(`/print/invoice/${done.invoice!.id}`)} data-testid="print-invoice">
             {t('ledger.printInvoice')}
           </Button>
-          {done.receipt && (
-            <Button variant="light" leftSection={<IconReceipt size={16} />} onClick={() => openPrint(`/print/receipt/${done.receipt!.id}`)} data-testid="print-receipt">
-              {t('ledger.printReceipt')}
-            </Button>
-          )}
           <Button variant="default" leftSection={<IconFileInvoice size={16} />} onClick={() => navigate(`/billing/invoice/${done.invoice!.id}`)}>
             {t('ledger.openInvoice')}
           </Button>

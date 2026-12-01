@@ -70,7 +70,7 @@ export function InvoicePage() {
       {(Number(inv.portion) < 1 || inv.corrects_invoice_no || inv.corrected_by.length > 0) && (
         <Alert color="blue" variant="light" data-testid="invoice-links">
           <Stack gap={2}>
-            {Number(inv.portion) < 1 && <Text size="sm">{t('ledger.partOf', { no: inv.order_no ?? '', pct: (Number(inv.portion) * 100).toFixed(1) })}</Text>}
+            {Number(inv.portion) < 1 && <Text size="sm">{t('ledger.partOf', { no: inv.quotation_no ?? inv.order_no ?? '', pct: (Number(inv.portion) * 100).toFixed(1) })}</Text>}
             {inv.corrects_invoice_id && (
               <Text size="sm">
                 {t('ledger.corrects', { no: '' })}
@@ -99,7 +99,7 @@ export function InvoicePage() {
           <Stat label={t('ledger.issuedBy')} value={inv.issued_by_name ?? '—'} />
           <Stat label={t('appointments.doctor')} value={inv.doctor_name_ar ?? '—'} />
           <Stat label={t('patients.insurance')} value={inv.insurance ? `${nameOf({ name_ar: inv.insurance.company_name_ar ?? '', name_en: inv.insurance.company_name_en ?? '' }, lang)} (${inv.insurance.class_name})` : t('ledger.cash')} />
-          <Stat label={t('ledger.fromOrder')} value={inv.order_no ?? '—'} />
+          <Stat label={t('ledger.fromOrder')} value={inv.quotation_no ?? inv.order_no ?? '—'} />
           <Stat label={t('ledger.vatStatus')} value={inv.saudi ? t('ledger.saudiExempt') : t('ledger.vatCharged')} />
           <Stat label="UUID" value={inv.uuid.slice(0, 13) + '…'} />
         </SimpleGrid>
@@ -167,18 +167,19 @@ export function InvoicePage() {
         </Card>
         <Card>
           <Text fw={600} mb="xs">
-            {t('ledger.receipts')}
+            {t('ledger.payments')}
           </Text>
           {inv.receipts.length === 0 && (
             <Text size="sm" c="dimmed">
-              {t('ledger.noReceipts')}
+              {t('ledger.noPayments')}
             </Text>
           )}
+          {/* Owner, 2026-11-29: invoices only; the payments are listed without receipt numbers. */}
           {inv.receipts.map((r) => (
             <Group key={`${r.id}-${r.kind}`} justify="space-between" gap={4}>
-              <Anchor size="sm" onClick={() => openPrint(`/print/receipt/${r.id}`)} dir="ltr">
-                {r.receipt_no}
-              </Anchor>
+              <Text size="sm" c="dimmed">
+                {formatDateTime(r.received_at, lang, digits)}
+              </Text>
               <Text size="sm">
                 {t(`ledger.kinds.${r.kind}`)} · {r.kind === 'refund' ? '−' : ''}
                 {fm(r.amount)}
@@ -302,11 +303,6 @@ function CreditNoteModal({ invoice, onClose }: { invoice: Invoice; onClose: () =
             <Button leftSection={<IconPrinter size={16} />} onClick={() => openPrint(`/print/credit-note/${done.id}`)}>
               {t('ledger.printCreditNote')}
             </Button>
-            {done.refund_receipt_id && (
-              <Button variant="light" onClick={() => openPrint(`/print/receipt/${done.refund_receipt_id}`)}>
-                {t('ledger.printReceipt')}
-              </Button>
-            )}
             <Button variant="subtle" onClick={onClose} ms="auto">
               {t('common.close')}
             </Button>

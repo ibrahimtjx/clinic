@@ -28,7 +28,7 @@ export interface Patient {
   sms_opt_out: boolean;
   chronic_diseases: string;
   allergies: string;
-  referral_source_id: number | null;
+  referral_source_ids: number[];
   notes: string;
   balance: string;
   deposit_balance?: string;

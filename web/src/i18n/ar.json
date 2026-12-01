@@ -349,7 +349,7 @@
     "plan_view": "عرض خطط العلاج",
     "plan_edit": "تعديل خطط العلاج",
     "quotation_view": "عرض عروض الأسعار",
-    "quotation_edit": "تعديل عروض الأسعار وأوامر الدفع",
+    "quotation_edit": "تعديل عروض الأسعار",
     "invoice_view": "عرض الفواتير",
     "invoice_price_override": "تجاوز حدود السعر",
     "invoice_credit_note": "إصدار إشعار دائن",
@@ -823,9 +823,11 @@
     "errors": {
       "name": "الاسم مطلوب (حرفان على الأقل)",
       "nationalId": "رقم الهوية 10 أرقام",
-      "dob": "تاريخ الميلاد في المستقبل"
+      "dob": "تاريخ الميلاد في المستقبل",
+      "required": "مطلوب"
     },
-    "referralHint": "كيف عرف المريض العيادة"
+    "referralHint": "كيف عرف المريض العيادة",
+    "otherNationality": "أخرى"
   },
   "appointments": {
     "edit": "تعديل الموعد",
@@ -913,7 +915,10 @@
     "sent": "أُرسلت إلى الطابعة",
     "failed": "تعذرت الطباعة ({{reason}}). تُفتح المعاينة.",
     "pdfSaved": "حُفظ ملف PDF: {{path}}",
-    "savePdf": "حفظ PDF"
+    "savePdf": "حفظ PDF",
+    "appointmentHistory": "سجل المواعيد",
+    "appointmentCount": "عدد المواعيد: {{n}}",
+    "printHistory": "طباعة سجل المواعيد"
   },
   "queue": {
     "board": "لوحة",
@@ -1002,13 +1007,13 @@
   "billing": {
     "kinds": {
       "quotation": "عرض سعر",
-      "payment_order": "أمر دفع"
+      "payment_order": "مطالبة"
     },
     "status": {
       "draft": "مسودة",
       "sent": "مُرسل",
       "accepted": "مقبول",
-      "converted": "محوّل لأمر دفع",
+      "converted": "أُرسل للاستقبال",
       "paid": "مدفوع",
       "expired": "منتهي",
       "cancelled": "ملغى",
@@ -1061,8 +1066,8 @@
     "inbox": "بانتظار الدفع",
     "quotations": "عروض الأسعار",
     "orders": "أوامر الدفع",
-    "inboxEmpty": "لا توجد أوامر دفع بانتظار الاستقبال",
-    "inboxEmptyHint": "يرسل الطبيب أمر الدفع من شاشة عرض السعر.",
+    "inboxEmpty": "لا يوجد شيء بانتظار الدفع",
+    "inboxEmptyHint": "يرسل الأطباء عروض الأسعار إلى الاستقبال من شاشة عرض السعر.",
     "number": "الرقم",
     "waitingSince": "بانتظار منذ",
     "newPaymentOrder": "أمر دفع جديد",
@@ -1079,7 +1084,8 @@
     "validDays": "صلاحية عرض السعر (أيام)",
     "classPickHint": "تحدد قواعد التغطية في عروض الأسعار.",
     "quoteFooter": "الأسعار تقديرية وصالحة حتى التاريخ المذكور، وحصة التأمين تخضع لموافقة شركة التأمين.",
-    "waitingOrders": "{{count}} أمر دفع بانتظار الاستقبال"
+    "waitingOrders": "{{count}} عروض أسعار بانتظار الدفع في الاستقبال",
+    "quotationToReception": "اعتماد عرض السعر وإرساله للاستقبال"
   },
   "plans": {
     "new": "خطة علاج جديدة",
@@ -1164,13 +1170,13 @@
     "depositHint": "مبلغ يُحفظ في حساب المريض، مثل دفعة مقدمة لخطة علاج، ويمكن السداد منه لاحقًا.",
     "dueNow": "المستحق الآن: {{amount}}",
     "final": "نهائية لا تُعدّل",
-    "fromOrder": "أمر الدفع",
+    "fromOrder": "عرض السعر",
     "invoice": "فاتورة",
     "invoiceIssued": "صدرت الفاتورة النهائية",
     "invoiceNo": "رقم الفاتورة",
     "invoices": "الفواتير",
     "issueCreditNote": "إصدار إشعار دائن",
-    "issueInvoice": "إصدار الفاتورة والسند",
+    "issueInvoice": "إصدار الفاتورة",
     "issueReceipt": "إصدار السند",
     "issuedAt": "تاريخ الإصدار",
     "issuedBy": "أصدرها",
@@ -1261,7 +1267,7 @@
     "closeRestHint": "لن يعود {{amount}} مستحقًا (يُشطب). لا تصدر به فاتورة. يُسجَّل ذلك باسمك مع السبب.",
     "paid": "المدفوع",
     "remaining": "المتبقي",
-    "partOf": "دفعة من الفاتورة المبدئية {{no}} ({{pct}}٪)",
+    "partOf": "دفعة جزئية من عرض السعر {{no}} ({{pct}}%)",
     "corrects": "تصحيح للفاتورة {{no}}",
     "correctedBy": "صُححت بالفاتورة",
     "correct": "تصحيح الفاتورة",
@@ -1270,7 +1276,14 @@
     "correctDone": "تم التصحيح",
     "correctDoneHint": "الإشعار الدائن {{cn}} يلغي الفاتورة القديمة. الفاتورة المصححة: {{inv}}.",
     "addLine": "إضافة بند",
-    "service": "الخدمة"
+    "service": "الخدمة",
+    "remainingAmount": "المتبقي {{amount}}",
+    "paymentSaved": "تم حفظ الدفعة",
+    "depositSaved": "أُضيف المبلغ إلى رصيد المريض",
+    "refundSaved": "تم حفظ الاسترداد",
+    "savePayment": "حفظ",
+    "payments": "المدفوعات",
+    "noPayments": "لا توجد مدفوعات بعد."
   },
   "reports": {
     "groups": {
@@ -1491,7 +1504,7 @@
       "naskh": "نوتو نسخ (تقليدي)"
     },
     "current": "المستخدم",
-    "sample": "مرحبًا بكم في عيادة اللؤلؤة البيضاء",
+    "sample": "مرحبًا بكم في عيادة فيرتيكا",
     "language": "اللغة",
     "theme": "المظهر",
     "light": "فاتح",

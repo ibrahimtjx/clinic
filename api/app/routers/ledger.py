@@ -25,6 +25,7 @@ from app.models import (
     InvoiceLine,
     Patient,
     PaymentOrder,
+    Quotation,
     Receipt,
     ReceiptAllocation,
     ReceiptPayment,
@@ -130,6 +131,7 @@ class InvoiceOut(BaseModel):
     issued_by_name: str | None = None
     doctor_name_ar: str | None = None
     order_no: str | None = None
+    quotation_no: str | None = None  # the quotation the bill came from (shown instead of the order)
     lines: list[InvoiceLineOut] = []
     credit_notes: list["CreditNoteBrief"] = []
     receipts: list["ReceiptBrief"] = []
@@ -241,6 +243,11 @@ def _invoice_out(db: Session, inv: Invoice, full: bool = True) -> InvoiceOut:
     o.issued_by_name = _names(db, {inv.issued_by}).get(inv.issued_by)
     o.order_no = db.scalar(
         select(PaymentOrder.order_no).where(PaymentOrder.id == inv.payment_order_id)
+    )
+    o.quotation_no = db.scalar(
+        select(Quotation.quotation_no)
+        .join(PaymentOrder, PaymentOrder.quotation_id == Quotation.id)
+        .where(PaymentOrder.id == inv.payment_order_id)
     )
     if inv.doctor_id:
         o.doctor_name_ar = db.scalar(select(Doctor.name_ar).where(Doctor.id == inv.doctor_id))
@@ -645,6 +652,7 @@ def get_receipt(rid: int, db: DbSession, p: Principal = Depends(require())) -> R
 class UnpaidOrder(BaseModel):
     id: int
     order_no: str
+    quotation_no: str | None = None
     sent_at: datetime | None
     doctor_name_ar: str | None
     patient_share: Money
@@ -684,6 +692,11 @@ def patient_account(pid: int, db: DbSession, p: Principal = Depends(require())) 
         UnpaidOrder(
             id=po.id,
             order_no=po.order_no,
+            quotation_no=db.scalar(
+                select(Quotation.quotation_no).where(Quotation.id == po.quotation_id)
+            )
+            if po.quotation_id
+            else None,
             sent_at=po.sent_at,
             doctor_name_ar=doctors.get(po.doctor_id),
             patient_share=po.patient_share,

@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Card, Group, Skeleton, Stack, Table, Tabs, Text, Title } from '@mantine/core';
-import { IconBuildingBank, IconCash, IconFileDollar, IconFileInvoice, IconInbox, IconReceipt2 } from '@tabler/icons-react';
+import { IconBuildingBank, IconCash, IconFileDollar, IconFileInvoice, IconInbox } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +20,7 @@ import type { BillingDoc, DocKind } from './types';
 
 export const STATUS_COLOR: Record<string, string> = { draft: 'neutral', sent: 'blue', accepted: 'green', converted: 'teal', paid: 'green', part_paid: 'yellow', closed: 'grape', expired: 'orange', cancelled: 'red' };
 
-/** Billing (SPEC 10.5): payment orders waiting at reception, quotations, payment orders. */
+/** Billing (SPEC 10.5): bills waiting at reception, quotations, invoices, cash box. */
 export function BillingPage() {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -29,7 +29,6 @@ export function BillingPage() {
   const tabs = [
     can('payment.collect') || can('quotation.view') ? 'inbox' : null,
     can('quotation.view') ? 'quotations' : null,
-    can('quotation.view') || can('payment.collect') ? 'orders' : null,
     can('invoice.view') ? 'invoices' : null,
     can('payment.collect') || can('cashbox.close') ? 'cash-box' : null,
   ].filter(Boolean) as string[];
@@ -49,11 +48,6 @@ export function BillingPage() {
               {t('billing.quotations')}
             </Tabs.Tab>
           )}
-          {tabs.includes('orders') && (
-            <Tabs.Tab value="orders" leftSection={<IconReceipt2 size={16} />}>
-              {t('billing.orders')}
-            </Tabs.Tab>
-          )}
           {tabs.includes('invoices') && (
             <Tabs.Tab value="invoices" leftSection={<IconFileDollar size={16} />} data-testid="tab-invoices">
               {t('ledger.invoices')}
@@ -70,9 +64,6 @@ export function BillingPage() {
         </Tabs.Panel>
         <Tabs.Panel value="quotations" pt="md">
           <DocList kind="quotation" query={{}} />
-        </Tabs.Panel>
-        <Tabs.Panel value="orders" pt="md">
-          <DocList kind="payment_order" query={{}} />
         </Tabs.Panel>
         <Tabs.Panel value="invoices" pt="md">
           <InvoiceList />
@@ -98,7 +89,10 @@ export function DocList({ kind, query, inbox, patientId }: { kind: DocKind; quer
     queryFn: () => api<BillingDoc[]>(path, { query: { ...query, patient_id: patientId } }),
     refetchInterval: inbox ? 15_000 : false,
   });
-  const canCollect = can('payment.collect') && (inbox || !!q.data?.some((d) => d.status === 'part_paid'));
+  // A quotation sent to reception shows how its bill stands (paid, part paid, ...).
+  const shownStatus = (d: BillingDoc) => (d.order_status && d.order_status !== 'sent' ? d.order_status : d.status);
+  const collectable = (d: BillingDoc) => inbox || d.status === 'part_paid' || d.order_status === 'part_paid' || d.order_status === 'sent';
+  const canCollect = can('payment.collect') && !!q.data?.some(collectable);
   if (q.isPending) return <Skeleton height={200} />;
   if (q.isError) return <Alert color="red">{errorMessage(t, q.error, lang)}</Alert>;
   if (!q.data.length)
@@ -125,7 +119,7 @@ export function DocList({ kind, query, inbox, patientId }: { kind: DocKind; quer
           </Table.Thead>
           <Table.Tbody>
             {q.data.map((d) => (
-              <Table.Tr key={d.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/billing/${kind === 'quotation' ? 'quotation' : 'payment-order'}/${d.id}`)}>
+              <Table.Tr key={d.id} style={{ cursor: 'pointer' }} onClick={() => navigate(kind === 'quotation' ? `/billing/quotation/${d.id}` : d.quotation_id ? `/billing/quotation/${d.quotation_id}` : `/billing/payment-order/${d.id}`)}>
                 <Table.Td fw={500}>
                   <span dir="ltr">{d.quotation_no ?? d.order_no}</span>
                 </Table.Td>
@@ -154,16 +148,16 @@ export function DocList({ kind, query, inbox, patientId }: { kind: DocKind; quer
                     formatDate(d.created_at, lang, digits)
                   )}
                 </Table.Td>
-                <Table.Td>{inbox ? <Text size="sm">{d.reception_note || '—'}</Text> : <Badge color={STATUS_COLOR[d.status]}>{t(`billing.status.${d.status}`)}</Badge>}</Table.Td>
+                <Table.Td>{inbox ? <Text size="sm">{d.reception_note || '—'}</Text> : <Badge color={STATUS_COLOR[shownStatus(d)]}>{t(`billing.status.${shownStatus(d)}`)}</Badge>}</Table.Td>
                 {canCollect && (
                   <Table.Td ta="end">
-                    {(inbox || d.status === 'part_paid') && (
+                    {collectable(d) && (
                     <Button
                       size="xs"
                       leftSection={<IconCash size={14} />}
-                      onClick={(e) => {
+                      onClick={async (e) => {
                         e.stopPropagation();
-                        setCollecting(d);
+                        setCollecting(kind === 'quotation' ? await api<BillingDoc>(`/payment-orders/${d.order_id}`) : d);
                       }}
                       data-testid={`collect-${d.id}`}
                     >
@@ -194,9 +188,6 @@ export function PatientBillingTab({ patientId }: { patientId: number }) {
           <Button leftSection={<IconFileInvoice size={16} />} onClick={() => navigate(`/billing/quotation/new?patient=${patientId}`)} data-testid="new-quotation">
             {t('patients.newQuotation')}
           </Button>
-          <Button variant="light" leftSection={<IconReceipt2 size={16} />} onClick={() => navigate(`/billing/payment-order/new?patient=${patientId}`)} data-testid="new-payment-order">
-            {t('billing.newPaymentOrder')}
-          </Button>
         </Group>
       )}
       {can('quotation.view') && (
@@ -211,8 +202,6 @@ export function PatientBillingTab({ patientId }: { patientId: number }) {
           <InvoiceList patientId={patientId} />
         </>
       )}
-      <Text fw={600}>{t('billing.orders')}</Text>
-      <DocList kind="payment_order" query={{}} patientId={patientId} />
     </Stack>
   );
 }

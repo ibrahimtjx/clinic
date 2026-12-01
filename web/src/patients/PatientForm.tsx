@@ -1,8 +1,8 @@
-import { Alert, Anchor, Divider, Group, Select, SimpleGrid, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Checkbox, Divider, Group, Select, SimpleGrid, Stack, Switch, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import dayjs from 'dayjs';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import type { InsuranceClass } from '../billing/types';
 import { api } from '../lib/api';
-import { NATIONAL_ID, SAUDI_MOBILE } from '../lib/format';
+import { NATIONAL_ID, parseTypedDate, SAUDI_MOBILE } from '../lib/format';
 import { nameOf, useDoctors, useReferralSources } from '../master/queries';
 import { useInsuranceCompanies } from './queries';
 import type { Duplicate, Patient } from './types';
@@ -34,7 +34,7 @@ export interface PatientFormValues {
   sms_opt_out: boolean;
   chronic_diseases: string;
   allergies: string;
-  referral_source_id: string;
+  referral_source_ids: string[];
   notes: string;
   ins_company_id: string;
   ins_policy_no: string;
@@ -61,7 +61,7 @@ export const EMPTY_PATIENT: PatientFormValues = {
   sms_opt_out: false,
   chronic_diseases: '',
   allergies: '',
-  referral_source_id: '',
+  referral_source_ids: [],
   notes: '',
   ins_company_id: '',
   ins_policy_no: '',
@@ -90,7 +90,7 @@ export function toForm(p: Patient): PatientFormValues {
     sms_opt_out: p.sms_opt_out,
     chronic_diseases: p.chronic_diseases,
     allergies: p.allergies,
-    referral_source_id: s(p.referral_source_id),
+    referral_source_ids: (p.referral_source_ids ?? []).map(String),
     notes: p.notes,
     ins_company_id: s(p.insurance?.company_id),
     ins_policy_no: s(p.insurance?.policy_no),
@@ -125,7 +125,7 @@ export function toBody(v: PatientFormValues) {
     sms_opt_out: v.sms_opt_out,
     chronic_diseases: v.chronic_diseases.trim(),
     allergies: v.allergies.trim(),
-    referral_source_id: v.referral_source_id ? Number(v.referral_source_id) : null,
+    referral_source_ids: v.referral_source_ids.map(Number),
     notes: v.notes.trim(),
     insurance: v.ins_company_id
       ? {
@@ -143,15 +143,32 @@ export function toBody(v: PatientFormValues) {
 export function validate(v: PatientFormValues, t: (k: string) => string): Partial<Record<keyof PatientFormValues, string>> {
   const e: Partial<Record<keyof PatientFormValues, string>> = {};
   if (v.name_ar.trim().length < 2) e.name_ar = t('patients.errors.name');
+  // Owner, 2026-11-29: ID, name, date of birth and mobile are required; ID and mobile are 10 digits.
   const nid = cleanNumber(v.national_id);
-  if (nid && !NATIONAL_ID.test(nid)) e.national_id = t('patients.errors.nationalId');
+  if (!nid) e.national_id = t('patients.errors.required');
+  else if (!NATIONAL_ID.test(nid)) e.national_id = t('patients.errors.nationalId');
   const mob = cleanNumber(v.mobile);
-  if (mob && !SAUDI_MOBILE.test(mob)) e.mobile = t('sample.mobileInvalid');
-  if (v.dob && dayjs(v.dob).isAfter(dayjs())) e.dob = t('patients.errors.dob');
+  if (!mob) e.mobile = t('patients.errors.required');
+  else if (!SAUDI_MOBILE.test(mob)) e.mobile = t('sample.mobileInvalid');
+  if (!v.dob) e.dob = t('patients.errors.required');
+  else if (dayjs(v.dob).isAfter(dayjs())) e.dob = t('patients.errors.dob');
   return e;
 }
 
-export const NATIONALITIES = ['SA', 'EG', 'YE', 'SY', 'JO', 'SD', 'IN', 'PK', 'BD', 'PH', 'ID', 'KW', 'AE', 'BH', 'QA', 'OM', 'LB', 'PS', 'IQ', 'MA', 'TN', 'DZ', 'ET', 'NP', 'LK', 'US', 'GB'];
+/** Shown first: the nationalities the clinic sees most. */
+export const COMMON_NATIONALITIES = ['SA', 'EG', 'YE', 'SY', 'JO', 'SD', 'IN', 'PK', 'BD', 'PH', 'ID', 'KW', 'AE', 'BH', 'QA', 'OM', 'LB', 'PS', 'IQ', 'MA', 'TN', 'DZ', 'ET', 'NP', 'LK', 'US', 'GB'];
+/** Every country (owner, 2026-11-29: more nationalities), plus ZZ for "Other". */
+export const ALL_NATIONALITIES = ['AD', 'AE', 'AF', 'AG', 'AI', 'AL', 'AM', 'AO', 'AR', 'AT', 'AU', 'AZ', 'BA', 'BB', 'BD', 'BE', 'BF', 'BG', 'BH', 'BI', 'BJ', 'BN', 'BO', 'BR', 'BS', 'BT', 'BW', 'BY', 'BZ', 'CA', 'CD', 'CF', 'CG', 'CH', 'CI', 'CL', 'CM', 'CN', 'CO', 'CR', 'CU', 'CV', 'CY', 'CZ', 'DE', 'DJ', 'DK', 'DM', 'DO', 'DZ', 'EC', 'EE', 'EG', 'ER', 'ES', 'ET', 'FI', 'FJ', 'FM', 'FR', 'GA', 'GB', 'GD', 'GE', 'GH', 'GM', 'GN', 'GQ', 'GR', 'GT', 'GW', 'GY', 'HK', 'HN', 'HR', 'HT', 'HU', 'ID', 'IE', 'IL', 'IN', 'IQ', 'IR', 'IS', 'IT', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KI', 'KM', 'KN', 'KP', 'KR', 'KW', 'KZ', 'LA', 'LB', 'LC', 'LI', 'LK', 'LR', 'LS', 'LT', 'LU', 'LV', 'LY', 'MA', 'MC', 'MD', 'ME', 'MG', 'MH', 'MK', 'ML', 'MM', 'MN', 'MO', 'MR', 'MT', 'MU', 'MV', 'MW', 'MX', 'MY', 'MZ', 'NA', 'NE', 'NG', 'NI', 'NL', 'NO', 'NP', 'NR', 'NZ', 'OM', 'PA', 'PE', 'PG', 'PH', 'PK', 'PL', 'PS', 'PT', 'PW', 'PY', 'QA', 'RO', 'RS', 'RU', 'RW', 'SA', 'SB', 'SC', 'SD', 'SE', 'SG', 'SI', 'SK', 'SL', 'SM', 'SN', 'SO', 'SR', 'SS', 'ST', 'SV', 'SY', 'SZ', 'TD', 'TG', 'TH', 'TJ', 'TL', 'TM', 'TN', 'TO', 'TR', 'TT', 'TV', 'TW', 'TZ', 'UA', 'UG', 'US', 'UY', 'UZ', 'VA', 'VC', 'VE', 'VN', 'VU', 'WS', 'XK', 'YE', 'ZA', 'ZM', 'ZW'];
+export const OTHER_NATIONALITY = 'ZZ';
+export const NATIONALITIES = [...COMMON_NATIONALITIES, ...ALL_NATIONALITIES.filter((c) => !COMMON_NATIONALITIES.includes(c)), OTHER_NATIONALITY];
+
+/** Nationality picker options: the common ones, then the rest by name, then "Other". */
+export function nationalityOptions(lang: string, otherLabel: string) {
+  const names = new Intl.DisplayNames([lang], { type: 'region' });
+  const label = (c: string) => names.of(c) ?? c;
+  const rest = ALL_NATIONALITIES.filter((c) => !COMMON_NATIONALITIES.includes(c)).sort((a, b) => label(a).localeCompare(label(b), lang));
+  return [...COMMON_NATIONALITIES, ...rest].map((c) => ({ value: c, label: label(c) })).concat([{ value: OTHER_NATIONALITY, label: otherLabel }]);
+}
 
 /** Warns while typing when the national ID or mobile already belongs to a patient (SPEC 5.3). */
 export function useDuplicates(nationalId: string, mobile: string, excludeId?: number) {
@@ -230,15 +247,15 @@ export function PatientFields({
       name={k}
     />
   );
-  const regionNames = new Intl.DisplayNames([lang], { type: 'region' });
+  const nationalities = useMemo(() => nationalityOptions(lang, t('patients.otherNationality')), [lang, t]);
 
   return (
     <Stack>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         {text('name_ar', { required: true })}
         {text('name_en', { ltr: true })}
-        {text('national_id', { ltr: true, placeholder: '1XXXXXXXXX', inputMode: 'numeric' })}
-        {text('mobile', { ltr: true, placeholder: '05XXXXXXXX', inputMode: 'tel' })}
+        {text('national_id', { ltr: true, placeholder: '1XXXXXXXXX', inputMode: 'numeric', required: true })}
+        {text('mobile', { ltr: true, placeholder: '05XXXXXXXX', inputMode: 'tel', required: true })}
         <Select
           label={t('patients.fields.gender')}
           data={[
@@ -252,11 +269,15 @@ export function PatientFields({
         <DateInput
           label={t('patients.fields.dob')}
           valueFormat="DD/MM/YYYY"
+          dateParser={parseTypedDate}
           value={value.dob ? dayjs(value.dob).toDate() : null}
           onChange={(d) => set('dob', d ? dayjs(d).format('YYYY-MM-DD') : '')}
           maxDate={new Date()}
           error={errors.dob}
           clearable
+          required
+          name="dob"
+          data-testid="dob"
           defaultLevel="decade"
         />
       </SimpleGrid>
@@ -265,7 +286,7 @@ export function PatientFields({
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             <Select
               label={t('patients.fields.nationality')}
-              data={NATIONALITIES.map((c) => ({ value: c, label: regionNames.of(c) ?? c }))}
+              data={nationalities}
               value={value.nationality || null}
               onChange={(v) => set('nationality', v ?? '')}
               searchable
@@ -312,6 +333,7 @@ export function PatientFields({
                 <DateInput
                   label={t('patients.fields.ins_expiry')}
                   valueFormat="DD/MM/YYYY"
+          dateParser={parseTypedDate}
                   value={value.ins_expiry ? dayjs(value.ins_expiry).toDate() : null}
                   onChange={(d) => set('ins_expiry', d ? dayjs(d).format('YYYY-MM-DD') : '')}
                   clearable
@@ -333,16 +355,14 @@ export function PatientFields({
             <Switch label={t('patients.fields.is_external')} description={t('patients.externalHint')} checked={value.is_external} onChange={(e) => set('is_external', e.currentTarget.checked)} />
             <Switch label={t('patients.fields.sms_opt_out')} checked={value.sms_opt_out} onChange={(e) => set('sms_opt_out', e.currentTarget.checked)} />
           </Group>
-          <Select
-            label={t('patients.fields.referral_source')}
-            description={t('patients.referralHint')}
-            data={(sources.data ?? []).map((r) => ({ value: String(r.id), label: nameOf(r, lang) }))}
-            value={value.referral_source_id || null}
-            onChange={(v) => set('referral_source_id', v ?? '')}
-            clearable
-            searchable
-            data-testid="referral-source"
-          />
+          {/* Owner, 2026-11-29: tick boxes; a patient may have heard of the clinic in several ways. */}
+          <Checkbox.Group label={t('patients.fields.referral_source')} description={t('patients.referralHint')} value={value.referral_source_ids} onChange={(v) => set('referral_source_ids', v)} data-testid="referral-source">
+            <Group mt="xs" gap="md">
+              {(sources.data ?? []).map((r) => (
+                <Checkbox key={r.id} value={String(r.id)} label={nameOf(r, lang)} data-testid={`referral-${r.id}`} />
+              ))}
+            </Group>
+          </Checkbox.Group>
           <Textarea label={t('patients.fields.notes')} value={value.notes} onChange={(e) => set('notes', e.currentTarget.value)} autosize minRows={2} />
         </>
       )}

@@ -2,14 +2,17 @@ import { expect, test } from '@playwright/test';
 
 import { signIn } from './helpers';
 
-test('doctor writes a quotation, converts it, sends to reception; reception sees it waiting', async ({ page, browser }) => {
+test('doctor writes a quotation and sends it to reception in one step; reception sees it waiting', async ({ page, browser }) => {
   await signIn(page, 'admin');
   await page.goto('/patients');
   await page.getByTestId('patient-search').fill('محمد');
   const row = page.getByTestId('patients-table').locator('tbody tr').first();
   await expect(row.locator('mark').first()).toBeVisible();
   await row.click();
-  await page.getByTestId('profile-new-quotation').click();
+  // No quotations on the overview (owner, 2026-11-29): they are under the Billing tab.
+  await expect(page.getByTestId('profile-new-quotation')).toHaveCount(0);
+  await page.getByTestId('tab-billing').click();
+  await page.getByTestId('new-quotation').click();
   await expect(page.getByTestId('document-editor')).toBeVisible();
 
   await page.getByTestId('line-service-0').fill('DN005');
@@ -25,12 +28,12 @@ test('doctor writes a quotation, converts it, sends to reception; reception sees
   await expect(page.getByTestId('doc-number')).toContainText(/^Q-\d{4}-\d{6}$/);
   const total = await page.getByTestId('patient-due').innerText();
 
-  await page.getByTestId('convert').click();
-  await expect(page.getByTestId('doc-number')).toContainText(/^PO-/);
+  const quoteNo = await page.getByTestId('doc-number').innerText();
+  await page.getByTestId('quotation-to-reception').click();
+  await expect(page.getByTestId('doc-status')).toHaveText('أُرسل للاستقبال');
+  // Still the quotation: no payment order is shown anywhere.
+  await expect(page.getByTestId('doc-number')).toHaveText(quoteNo);
   await expect(page.getByTestId('patient-due')).toHaveText(total);
-  const orderNo = await page.getByTestId('doc-number').innerText();
-  await page.getByTestId('send-to-reception').click();
-  await expect(page.getByText('مُرسل').first()).toBeVisible();
 
   const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
   const reception = await ctx.newPage();
@@ -38,7 +41,7 @@ test('doctor writes a quotation, converts it, sends to reception; reception sees
   await reception.getByTestId('notifications').click();
   await expect(reception.getByTestId('waiting-orders')).toBeVisible();
   await reception.goto('/billing');
-  await expect(reception.getByTestId('inbox')).toContainText(orderNo);
+  await expect(reception.getByTestId('inbox')).toContainText(quoteNo);
   await ctx.close();
 });
 

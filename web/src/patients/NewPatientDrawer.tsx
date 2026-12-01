@@ -67,6 +67,8 @@ export function NewPatientDrawer({ opened, onClose, onCreated }: { opened: boole
     <>
       <AppDrawer opened={opened} onClose={requestClose} title={t('patients.new')} size="lg">
         <form
+          // Our own bilingual messages, not the browser's pop-up.
+          noValidate
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
             void save();
