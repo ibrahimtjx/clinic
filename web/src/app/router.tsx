@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 
 import { CalendarPage } from '../appointments/CalendarPage';
 import { DesignPage } from '../pages/DesignPage';
+import { AccountingPage } from '../accounting/AccountingPage';
 import { BillingPage } from '../billing/BillingPage';
 import { DocumentEditor } from '../billing/DocumentEditor';
 import { InvoicePage } from '../billing/InvoicePage';
@@ -51,6 +52,7 @@ export const routes = [
       { path: 'billing/:tab?', element: <BillingPage /> },
       { path: 'billing/invoice/:id', element: <InvoicePage /> },
       { path: 'billing/:kind/:id', element: <DocumentEditor /> },
+      { path: 'accounting/:tab?', element: <AccountingPage /> },
       { path: 'reports/:key?', element: <ReportsPage /> },
       { path: 'patients', element: <PatientsPage /> },
       { path: 'patients/:id/:tab?', element: <PatientProfilePage /> },
