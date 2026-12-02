@@ -9,10 +9,8 @@ test('doctor writes a quotation and sends it to reception in one step; reception
   const row = page.getByTestId('patients-table').locator('tbody tr').first();
   await expect(row.locator('mark').first()).toBeVisible();
   await row.click();
-  // No quotations on the overview (owner, 2026-11-29): they are under the Billing tab.
-  await expect(page.getByTestId('profile-new-quotation')).toHaveCount(0);
-  await page.getByTestId('tab-billing').click();
-  await page.getByTestId('new-quotation').click();
+  // Owner, 2026-12-02: the overview has the New quotation button again.
+  await page.getByTestId('profile-new-quotation').click();
   await expect(page.getByTestId('document-editor')).toBeVisible();
 
   await page.getByTestId('line-service-0').fill('DN005');

@@ -400,13 +400,31 @@ def test_manager_corrects_an_issued_invoice(client, setup, db, make_user):
     assert [o["remaining"] for o in acct["unpaid_orders"]] == ["2530.00"]
 
 
-def test_part_payment_invoice_cannot_be_corrected_alone(client, setup, make_user):
-    make_user("boss", ["manager"])
-    po = send_po(client, setup["resident"], [line(setup["veneer"])])
+def test_correcting_a_part_payment_corrects_the_whole_bill(client, setup, db, make_user):
+    """Owner, 2026-12-02: the accountant corrects invoices too, and correcting one part payment
+    corrects the whole bill: every invoice of it is credited, the rest still owed is dropped and
+    the corrected bill is paid from what was paid."""
+    make_user("acc", ["cashier"])
+    rid = setup["resident"].id
+    po = send_po(client, setup["resident"], [line(setup["veneer"])])  # 1380
     inv = collect(client, po, [cash("500")]).json()["invoice"]
-    login(client, "boss")
-    r = client.post(
-        f"/invoices/{inv['id']}/correct",
-        json={"reason": "خطأ", "lines": [line(setup["veneer"], price="1000")]},
-    )
-    assert r.json()["detail"]["code"] == "part_payment_invoice"
+    client.post(f"/patients/{rid}/payments", json={"payments": [cash("300")]})
+    assert bal(db, setup["resident"]) == ("580.00", "0.00")
+    login(client, "acc")
+    body = {"reason": "السعر خطأ", "lines": [line(setup["veneer"], price="1000")]}  # 1150
+    res = client.post(f"/invoices/{inv['id']}/correct", json=body)
+    assert res.status_code == 201, res.json()
+    res = res.json()
+    assert [c["refunded"] for c in res["credit_notes"]] == ["500.00", "300.00"]
+    assert res["invoice"]["patient_share"] == "800.00" and res["remaining"] == "350.00"
+    assert bal(db, setup["resident"]) == ("350.00", "0.00")
+    assert client.get(f"/payment-orders/{po['id']}").json()["status"] == "closed"
+    acct = client.get(f"/patients/{rid}/account").json()
+    assert [o["remaining"] for o in acct["unpaid_orders"]] == ["350.00"]
+    # Any invoice of the corrected bill counts as corrected.
+    for iid in db.scalars(select(Invoice.id).where(Invoice.payment_order_id == po["id"])):
+        again = client.post(f"/invoices/{iid}/correct", json=body).json()
+        assert again["detail"]["code"] == "already_corrected"
+    # The accountant no longer takes money: reception does (owner, 2026-12-02).
+    r = client.post(f"/patients/{rid}/payments", json={"payments": [cash("1")]})
+    assert r.status_code == 403

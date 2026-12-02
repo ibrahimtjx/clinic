@@ -87,7 +87,7 @@ Roles (a user can have more than one):
 | Manager | All reports, all data, no settings |
 | Reception | Patients, appointments, queue, send to doctor, collect payments |
 | Doctor | Own schedule, medical records, treatment plans, quotations |
-| Cashier / Accountant | Payments, receipts, credit notes, box closing, financial reports |
+| Accountant | Corrects invoices, credit notes, closes cash boxes, financial reports, accounting (reception takes the money) |
 
 Permissions are per action (for example `appointment.delete`, `invoice.price_override`, `report.revenue`), assigned to roles. Admin edits the role matrix.
 
@@ -737,3 +737,6 @@ The pilot can start in the browser after M9, before the Tauri app (M10) is finis
 - 2026-11-29 (owner): New patient: national ID, name, date of birth and mobile are required; ID and mobile are 10 digits (mobile 05XXXXXXXX). Older records without them can still be edited, but once given they cannot be cleared. Date boxes accept a typed date (15/01/1990). Nationality lists every country (the common ones first) plus "Other". Referral sources are tick boxes and a patient may tick several; the new-patients report counts each ticked source.
 - 2026-11-29 (owner): Patient → Appointments has "Print appointment history" (all their appointments, newest first). Printouts carry page numbers in the bottom margin, which stops browsers printing the web address (e.g. "localhost") and date at the page edges.
 - 2026-11-29 (owner): Updating the Windows server asks whether to keep the existing data (default) or start with a new, empty database. A new database needs a new administrator; nothing is deleted: the old database, patient files and backups move to "old-<date>" folders (silent: /NewDatabase=1 /AdminPassword=...).
+- 2026-12-02 (owner): The patient overview has the New quotation button again.
+- 2026-12-02 (owner): No separate cashier: reception takes the money, the accountant does the rest. The `cashier` role (key kept) is named Accountant, loses `payment.collect` and gains `invoice.correct`. Correcting an invoice that is one part payment of a bill corrects the whole bill: every invoice of it still not fully credited gets a credit note with the paid amount moved to the patient's account, what was still owed on the old bill is dropped (bill closed), and the corrected bill is paid from that money.
+- 2026-12-02 (owner): Send an invoice by WhatsApp: the invoice page opens a window with the message ("your invoice is below") in Arabic or English; staff save the invoice PDF, open the patient's chat and drag the PDF below the message. Sending a file automatically needs the WhatsApp Business API (with SMS, Phase 3).

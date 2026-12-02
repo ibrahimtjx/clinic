@@ -15,6 +15,7 @@ import { nameOf, useServices } from '../master/queries';
 import { openPrint, Stat } from './CollectModal';
 import type { CreditNote, Invoice } from './ledgerTypes';
 import { PayBalanceModal } from './AccountPanel';
+import { WhatsAppInvoiceButton } from './WhatsAppInvoice';
 import { paymentRow, PaymentRows, rowsTotal, toPayments } from './PaymentRows';
 
 /** A final invoice: read-only forever; corrections only by credit note (SPEC 10.6). */
@@ -55,7 +56,8 @@ export function InvoicePage() {
               {t('ledger.payBalance')}
             </Button>
           )}
-          {can('invoice.correct') && creditable && Number(inv.portion) >= 1 && inv.corrected_by.length === 0 && (
+          <WhatsAppInvoiceButton invoice={inv} />
+          {can('invoice.correct') && inv.corrected_by.length === 0 && (creditable || Number(inv.portion) < 1) && (
             <Button variant="light" leftSection={<IconPencil size={16} />} onClick={() => setCorrecting(true)} data-testid="correct-invoice">
               {t('ledger.correct')}
             </Button>
@@ -395,12 +397,20 @@ function CorrectInvoiceModal({ invoice, onClose }: { invoice: Invoice; onClose: 
   const navigate = useNavigate();
   const services = useServices();
   const [lines, setLines] = useState<CorrectLine[]>(() =>
-    invoice.lines.map((l, i) => ({ key: i, service_id: l.service_id, description_ar: l.description_ar, price: l.price, qty: l.qty, discount: l.discount })),
+    // The bill's lines as written (a part-payment invoice holds only its share of the amounts).
+    invoice.lines.map((l, i) => ({
+      key: i,
+      service_id: l.service_id,
+      description_ar: l.description_ar,
+      price: l.price,
+      qty: l.qty,
+      discount: fromCents(toCents(l.discount_amount) + Math.round((toCents(l.price) * Number(l.qty) * Number(l.discount_pct)) / 100)),
+    })),
   );
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const [done, setDone] = useState<{ credit_note: CreditNote; invoice: Invoice | null; remaining: string } | null>(null);
+  const [done, setDone] = useState<{ credit_notes: CreditNote[]; invoice: Invoice | null; remaining: string } | null>(null);
   const set = (key: number, patch: Partial<CorrectLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const options = (services.data ?? []).map((s) => ({ value: String(s.id), label: `${s.code} · ${nameOf(s, lang)}` }));
   const valid = reason.trim().length >= 3 && lines.length > 0 && lines.every((l) => (l.service_id || l.description_ar.trim()) && Number(l.qty) > 0 && Number(l.price) >= 0);
@@ -408,7 +418,7 @@ function CorrectInvoiceModal({ invoice, onClose }: { invoice: Invoice; onClose: 
     setBusy(true);
     setError(null);
     try {
-      const res = await api<{ credit_note: CreditNote; invoice: Invoice | null; remaining: string }>(`/invoices/${invoice.id}/correct`, {
+      const res = await api<{ credit_notes: CreditNote[]; invoice: Invoice | null; remaining: string }>(`/invoices/${invoice.id}/correct`, {
         method: 'POST',
         body: {
           reason,
@@ -429,7 +439,7 @@ function CorrectInvoiceModal({ invoice, onClose }: { invoice: Invoice; onClose: 
       {done ? (
         <Stack data-testid="correct-done">
           <Alert color="green" title={t('ledger.correctDone')}>
-            <Text size="sm">{t('ledger.correctDoneHint', { cn: done.credit_note.credit_note_no, inv: done.invoice?.invoice_no ?? '—' })}</Text>
+            <Text size="sm">{t('ledger.correctDoneHint', { cn: done.credit_notes.map((c) => c.credit_note_no).join('، '), inv: done.invoice?.invoice_no ?? '—' })}</Text>
             {toCents(done.remaining) > 0 && <Text size="sm">{t('ledger.billRemaining', { amount: formatMoney(done.remaining, lang, digits) })}</Text>}
           </Alert>
           <Group justify="flex-end">
@@ -453,6 +463,7 @@ function CorrectInvoiceModal({ invoice, onClose }: { invoice: Invoice; onClose: 
         <Stack>
           <Alert color="blue" variant="light">
             <Text size="sm">{t('ledger.correctHint')}</Text>
+            {Number(invoice.portion) < 1 && <Text size="sm" mt={4}>{t('ledger.correctWholeBill')}</Text>}
           </Alert>
           <Table>
             <Table.Thead>

@@ -136,8 +136,9 @@ DEFAULT_ROLES: dict[str, dict] = {
         ),
     },
     "cashier": {
-        "name_ar": "المحاسب / أمين الصندوق",
-        "name_en": "Cashier / Accountant",
+        # Key kept as "cashier" for existing installs; reception takes the money (owner, 2026-12-02).
+        "name_ar": "المحاسب",
+        "name_en": "Accountant",
         "permissions": sorted(
             [
                 "patient.view",
@@ -146,7 +147,7 @@ DEFAULT_ROLES: dict[str, dict] = {
                 "quotation.view",
                 "invoice.view",
                 "invoice.credit_note",
-                "payment.collect",
+                "invoice.correct",
                 "cashbox.close",
                 "report.revenue",
                 "report.financial",
