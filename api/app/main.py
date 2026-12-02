@@ -23,6 +23,7 @@ from app.routers import (
     ledger,
     master,
     patients,
+    payroll,
     queue,
     reports,
     roles,
@@ -58,6 +59,7 @@ app.include_router(system.router)
 app.include_router(files.router)
 app.include_router(clinical.router)
 app.include_router(accounting.router)
+app.include_router(payroll.router)
 
 DbSession = Annotated[Session, Depends(get_db)]
 

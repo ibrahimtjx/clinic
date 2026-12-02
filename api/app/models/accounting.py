@@ -17,6 +17,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     func,
@@ -137,3 +138,86 @@ class Expense(TimestampMixin, VersionMixin, Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     cancel_reason: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+# ---------------------------------------------------------------- payroll (M13b)
+class Employee(TimestampMixin, VersionMixin, Base):
+    """Someone the clinic pays a monthly salary. A doctor also earns commission (owner, 2026-12-02:
+    salary plus commission; materials paid by the clinic, shared, or paid by the doctor)."""
+
+    __tablename__ = "employees"
+    __audited__ = True
+    __table_args__ = (
+        CheckConstraint("monthly_salary >= 0 AND gosi_wage >= 0", name="ck_emp_amounts"),
+        CheckConstraint("gosi_scheme IN ('old','new','none')", name="ck_emp_gosi"),
+        CheckConstraint(
+            "commission_materials IN ('clinic','shared','doctor')", name="ck_emp_materials"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name_ar: Mapped[str] = mapped_column(String(150))
+    name_en: Mapped[str] = mapped_column(String(150), default="", server_default="")
+    national_id: Mapped[str] = mapped_column(String(10), default="", server_default="")
+    nationality: Mapped[str] = mapped_column(String(2), default="", server_default="")
+    job_title: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    doctor_id: Mapped[int | None] = mapped_column(ForeignKey("doctors.id"), unique=True)
+    join_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date | None] = mapped_column(Date)
+    monthly_salary: Mapped[Decimal] = mapped_column(MONEY)  # the total salary
+    gosi_wage: Mapped[Decimal] = mapped_column(MONEY)  # the wage registered with GOSI
+    # Saudis registered with GOSI before 3 July 2024 ("old") or after ("new"); "none" for no GOSI.
+    gosi_scheme: Mapped[str] = mapped_column(String(5), default="new", server_default="new")
+    commission_materials: Mapped[str] = mapped_column(
+        String(10), default="clinic", server_default="clinic"
+    )
+    bank_name: Mapped[str] = mapped_column(String(100), default="", server_default="")
+    iban: Mapped[str] = mapped_column(String(34), default="", server_default="")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+
+    @property
+    def saudi(self) -> bool:
+        return self.nationality == "SA"
+
+
+class PayrollRun(TimestampMixin, VersionMixin, Base):
+    __tablename__ = "payroll_runs"
+    __audited__ = True
+    __table_args__ = (
+        CheckConstraint("status IN ('draft','approved','paid')", name="ck_payroll_status"),
+        CheckConstraint("month BETWEEN 1 AND 12", name="ck_payroll_month"),
+        Index("ux_payroll_month", "year", "month", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="draft", server_default="draft")
+    entry_id: Mapped[int | None] = mapped_column(ForeignKey("journal_entries.id"))
+    paid_entry_id: Mapped[int | None] = mapped_column(ForeignKey("journal_entries.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    paid_on: Mapped[date | None] = mapped_column(Date)
+
+
+class PayrollLine(Base):
+    __tablename__ = "payroll_lines"
+    __audited__ = True
+    __table_args__ = (Index("ux_payroll_line", "run_id", "employee_id", unique=True),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("payroll_runs.id", ondelete="CASCADE"))
+    employee_id: Mapped[int] = mapped_column(ForeignKey("employees.id"))
+    salary: Mapped[Decimal] = mapped_column(MONEY)  # for the days worked in the month
+    collected: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    materials: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    commission_calc: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    carry_in: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")  # <= 0
+    commission: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    carry_out: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")  # <= 0
+    adjustment: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    adjustment_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    gosi_employee: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    gosi_employer: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    eosb_accrual: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")
+    net_pay: Mapped[Decimal] = mapped_column(MONEY, default=ZERO, server_default="0")

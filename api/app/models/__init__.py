@@ -1,4 +1,12 @@
-from app.models.accounting import Account, Expense, JournalEntry, JournalLine
+from app.models.accounting import (
+    Account,
+    Employee,
+    Expense,
+    JournalEntry,
+    JournalLine,
+    PayrollLine,
+    PayrollRun,
+)
 from app.models.appointments import Appointment, WaitingListEntry
 from app.models.audit import AuditLog
 from app.models.auth import AuthSession, Role, RolePermission, User, UserRole
@@ -70,6 +78,7 @@ __all__ = [
     "DoctorCommissionRule",
     "DoctorSchedule",
     "DraftLine",
+    "Employee",
     "Expense",
     "InsuranceClass",
     "InsuranceCompany",
@@ -88,6 +97,8 @@ __all__ = [
     "PatientFile",
     "PatientInsurance",
     "PaymentOrder",
+    "PayrollLine",
+    "PayrollRun",
     "PlanInstallment",
     "PlanOption",
     "PlanSession",

@@ -1,7 +1,7 @@
 import { ActionIcon, Alert, Anchor, Badge, Button, Card, Checkbox, Group, Modal, NumberInput, Select, SimpleGrid, Skeleton, Stack, Switch, Table, Tabs, Text, TextInput, Textarea, Title, Tooltip } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { notifications } from '@mantine/notifications';
-import { IconArrowBackUp, IconArrowsExchange, IconBook2, IconChartPie, IconLock, IconPlus, IconReceipt, IconReportMoney, IconTrash, IconWallet } from '@tabler/icons-react';
+import { IconArrowBackUp, IconArrowsExchange, IconBook2, IconCalculator, IconChartPie, IconId, IconLock, IconPlus, IconReceipt, IconReportMoney, IconTrash, IconWallet } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -16,9 +16,10 @@ import { errorMessage } from '../lib/errors';
 import { formatDate, formatMoney, parseTypedDate } from '../lib/format';
 import { fromCents, toCents } from '../lib/money';
 import { useCatalog } from '../reports/ReportsPage';
+import { EmployeesTab, PayrollTab } from './PayrollTabs';
 import { ACCOUNT_TYPES, PAID_FROM_KEYS, REVERSIBLE, type Account, type AccountType, type Entry, type Expense, type Overview } from './types';
 
-const TABS = ['overview', 'journal', 'expenses', 'accounts', 'reports', 'settings'] as const;
+const TABS = ['overview', 'journal', 'expenses', 'payroll', 'employees', 'accounts', 'reports', 'settings'] as const;
 const today = () => dayjs().format('YYYY-MM-DD');
 
 const useAccounts = () => useQuery({ queryKey: ['accounting', 'accounts'], queryFn: () => api<Account[]>('/accounting/accounts') });
@@ -37,7 +38,7 @@ export function AccountingPage() {
   const { can } = useAuth();
   const current = TABS.includes(tab as never) ? (tab as string) : 'overview';
   if (!can('accounting.view')) return <Alert color="red" data-testid="forbidden">{t('errors.forbidden')}</Alert>;
-  const icons = { overview: IconChartPie, journal: IconBook2, expenses: IconReceipt, accounts: IconWallet, reports: IconReportMoney, settings: IconLock };
+  const icons = { overview: IconChartPie, journal: IconBook2, expenses: IconReceipt, payroll: IconCalculator, employees: IconId, accounts: IconWallet, reports: IconReportMoney, settings: IconLock };
   return (
     <Stack>
       <Title order={1}>{t('nav.accounting')}</Title>
@@ -60,6 +61,12 @@ export function AccountingPage() {
         </Tabs.Panel>
         <Tabs.Panel value="expenses" pt="md">
           <ExpensesTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="payroll" pt="md">
+          <PayrollTab />
+        </Tabs.Panel>
+        <Tabs.Panel value="employees" pt="md">
+          <EmployeesTab />
         </Tabs.Panel>
         <Tabs.Panel value="accounts" pt="md">
           <AccountsTab />
