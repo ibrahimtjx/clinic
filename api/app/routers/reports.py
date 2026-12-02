@@ -10,8 +10,8 @@ from sqlalchemy import func, select
 
 from app.audit import log_event
 from app.deps import DbSession, Principal, require
-from app.models import Clinic, Doctor, InsuranceCompany, Patient, Receipt, User
-from app.reports import financial, operational  # noqa: F401  (registers the reports)
+from app.models import Account, Clinic, Doctor, InsuranceCompany, Patient, Receipt, User
+from app.reports import accounting, financial, operational  # noqa: F401  (registers the reports)
 from app.reports.engine import REGISTRY, Filters, Report, Spec, fmt
 from app.reports.excel import to_xlsx
 from app.reports.pdf import to_html, to_pdf
@@ -19,6 +19,7 @@ from app.services.settings import get_clinic_info
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 REPORT_PERMS = (
+    "accounting.view",
     "report.revenue",
     "report.financial",
     "report.clinical",
@@ -100,6 +101,16 @@ def options(db: DbSession, p: Principal = Depends(require())) -> dict:
                 .order_by(InsuranceCompany.sort_order)
             )
         ],
+        "accounts": [
+            {"id": i, "name_ar": f"{c} {a}", "name_en": f"{c} {e or a}"}
+            for i, c, a, e in db.execute(
+                select(Account.id, Account.code, Account.name_ar, Account.name_en).order_by(
+                    Account.code
+                )
+            )
+        ]
+        if p.can("accounting.view")
+        else [],
     }
 
 
@@ -112,6 +123,7 @@ def _filters(
     clinic_id: int | None = None,
     method: str | None = None,
     company_id: int | None = None,
+    account_id: int | None = None,
 ) -> Filters:
     try:
         return Filters(
@@ -123,6 +135,7 @@ def _filters(
             clinic_id=clinic_id,
             method=method,
             company_id=company_id,
+            account_id=account_id,
         )
     except ValidationError as e:
         raise HTTPException(

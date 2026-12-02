@@ -672,6 +672,89 @@ class _Demo:
                     self._backdate("receipts", cn.refund_receipt_id, "received_at", when)
                 self.add("credit notes")
 
+    def books(self) -> None:
+        """Accounting (M13): the owner's capital, monthly bills paid from the bank, and the cash
+        taken each week moved to the bank. The clinic's own documents post themselves."""
+        from app.models import Account, Expense
+        from app.services import accounting
+
+        db, rnd = self.db, self.rnd
+        keys = accounting.Accounts(db)
+        start = self.today - timedelta(days=DAYS_BACK + 1)
+        user = self.cashier.id
+        L = accounting.Line
+        accounting.post(
+            db,
+            start,
+            "رأس المال عند افتتاح العيادة",
+            "opening",
+            [L(keys["bank"], debit=Decimal(300000)), L(keys["capital"], credit=Decimal(300000))],
+            user,
+        )
+        accounting.sync(db)
+        by_code = dict(db.execute(select(Account.code, Account.id)).all())
+        bills = [  # code, supplier, net, VAT
+            ("5200", "مؤسسة العقار المتحدة", Decimal(15000), True),
+            ("5210", "الشركة السعودية للكهرباء", Decimal(2200), True),
+            ("5220", "شركة الاتصالات", Decimal(450), True),
+            ("5240", "مستودع المستلزمات الطبية", Decimal(3800), True),
+            ("5230", "مختبر الأسنان الرقمي", Decimal(5200), True),
+            ("5300", "شركة النظافة", Decimal(1200), False),
+        ]
+        month = start.replace(day=1)
+        while month <= self.today:
+            for c, supplier, net, taxed in bills:
+                day = month + timedelta(days=rnd.randint(0, 25))
+                if day > self.today or day < start:
+                    continue
+                net = (net * Decimal(rnd.uniform(0.85, 1.15))).quantize(Decimal("0.01"))
+                vat = (net * Decimal("0.15")).quantize(Decimal("0.01")) if taxed else Decimal(0)
+                x = Expense(
+                    expense_date=day,
+                    account_id=by_code[c],
+                    paid_from_id=keys["bank"],
+                    supplier_name=supplier,
+                    supplier_vat_no=f"3{rnd.randint(10**11, 10**12 - 1)}03" if taxed else "",
+                    supplier_invoice_no=f"{rnd.randint(1000, 99999)}",
+                    net=net,
+                    vat=vat,
+                    total=net + vat,
+                    created_by=user,
+                    updated_by=user,
+                )
+                db.add(x)
+                db.flush()
+                x.entry_id = accounting.post(
+                    db,
+                    day,
+                    f"مصروف: {supplier}",
+                    "expense",
+                    [
+                        L(by_code[c], debit=net),
+                        L(keys["input_vat"], debit=vat),
+                        L(keys["bank"], credit=net + vat),
+                    ],
+                    user,
+                    source_id=x.id,
+                ).id
+                self.add("expenses")
+            month = (month + timedelta(days=32)).replace(day=1)
+        # Each Sunday the week's cash goes to the bank.
+        cash = keys["cash"]
+        day = start + timedelta(days=(6 - start.weekday()) % 7)
+        while day < self.today:
+            d, c = accounting.balances(db, upto=day).get(cash, (Decimal(0), Decimal(0)))
+            if d - c > 0:
+                accounting.post(
+                    db,
+                    day,
+                    "إيداع النقدية في البنك",
+                    "transfer",
+                    [L(keys["bank"], debit=d - c), L(cash, credit=d - c)],
+                    user,
+                )
+            day += timedelta(days=7)
+
     def apply_backdates(self) -> None:
         """Demo only: move issued documents to the dates they would have had. Issued tables are
         append-only by trigger; replication_role=replica skips triggers for this transaction."""
@@ -776,6 +859,7 @@ def seed_demo(db: Session, seed: int = 2026) -> dict[str, int]:
     d.images(visits)
     d.money(done, pts)
     d.apply_backdates()
+    d.books()
     db.add(Setting(key=DEMO_KEY, value_json={"seeded_at": d.now.isoformat(), "counts": d.counts}))
     db.commit()
     return d.counts

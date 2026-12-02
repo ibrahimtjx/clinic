@@ -1,11 +1,11 @@
-export type FilterKey = 'date_range' | 'day' | 'user' | 'doctor' | 'patient' | 'clinic' | 'method' | 'company' | 'patient_required';
+export type FilterKey = 'date_range' | 'day' | 'user' | 'doctor' | 'patient' | 'clinic' | 'method' | 'company' | 'patient_required' | 'doctor_required' | 'account_required';
 export type ColType = 'text' | 'money' | 'int' | 'number' | 'date' | 'datetime' | 'time' | 'pct';
 
 export interface ReportInfo {
   key: string;
   title_ar: string;
   title_en: string;
-  group: 'financial' | 'operational';
+  group: 'financial' | 'operational' | 'accounting';
   filters: FilterKey[];
   description_ar: string;
   description_en: string;
@@ -45,4 +45,5 @@ export interface ReportOptions {
   doctors: { id: number; name_ar: string; name_en: string }[];
   clinics: { id: number; name_ar: string; name_en: string }[];
   companies: { id: number; name_ar: string; name_en: string }[];
+  accounts?: { id: number; name_ar: string; name_en: string }[];
 }

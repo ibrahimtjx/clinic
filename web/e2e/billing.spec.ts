@@ -54,8 +54,13 @@ test('treatment plan: option with a price, accept it, create a payment schedule'
   await page.getByTestId('new-plan').click();
   const form = page.getByTestId('plan-form');
   await page.getByTestId('plan-title').fill(`تقويم ${Date.now().toString().slice(-5)}`);
-  await form.getByRole('textbox', { name: 'الطبيب' }).click();
-  await page.getByRole('option').first().click();
+  // The doctors list loads after the form opens: retry until a doctor is really chosen.
+  const doctor = form.getByRole('textbox', { name: 'الطبيب' });
+  await expect(async () => {
+    await doctor.click();
+    await page.getByRole('option').first().click({ timeout: 2000 });
+    await expect(doctor).not.toHaveValue('', { timeout: 1000 });
+  }).toPass();
   await page.getByTestId('add-option').click();
   await form.getByLabel('البديل').fill('تقويم ثابت');
   await form.getByLabel('السعر').fill('9000');

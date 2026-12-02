@@ -1,3 +1,12 @@
+from app.models.accounting import (
+    Account,
+    Employee,
+    Expense,
+    JournalEntry,
+    JournalLine,
+    PayrollLine,
+    PayrollRun,
+)
 from app.models.appointments import Appointment, WaitingListEntry
 from app.models.audit import AuditLog
 from app.models.auth import AuthSession, Role, RolePermission, User, UserRole
@@ -52,6 +61,7 @@ from app.models.settings import Setting
 from app.models.system import SystemStatus
 
 __all__ = [
+    "Account",
     "Appointment",
     "AppointmentStatus",
     "AuditLog",
@@ -68,10 +78,14 @@ __all__ = [
     "DoctorCommissionRule",
     "DoctorSchedule",
     "DraftLine",
+    "Employee",
+    "Expense",
     "InsuranceClass",
     "InsuranceCompany",
     "Invoice",
     "InvoiceLine",
+    "JournalEntry",
+    "JournalLine",
     "LabRequest",
     "LabRequestItem",
     "LabTest",
@@ -83,6 +97,8 @@ __all__ = [
     "PatientFile",
     "PatientInsurance",
     "PaymentOrder",
+    "PayrollLine",
+    "PayrollRun",
     "PlanInstallment",
     "PlanOption",
     "PlanSession",
