@@ -259,7 +259,12 @@ def _invoice_out(db: Session, inv: Invoice, full: bool = True) -> InvoiceOut:
         {"id": i, "invoice_no": n}
         for i, n in db.execute(
             select(Invoice.id, Invoice.invoice_no)
-            .where(Invoice.corrects_invoice_id == inv.id)
+            .where(
+                # Correcting one part payment corrects the whole bill (owner, 2026-12-02).
+                Invoice.corrects_invoice_id.in_(
+                    select(Invoice.id).where(Invoice.payment_order_id == inv.payment_order_id)
+                )
+            )
             .order_by(Invoice.id)
         )
     ]
@@ -520,7 +525,8 @@ class CorrectIn(BaseModel):
 
 
 class CorrectOut(BaseModel):
-    credit_note: CreditNoteOut
+    credit_note: CreditNoteOut  # the first one (kept for older screens)
+    credit_notes: list[CreditNoteOut]  # one per invoice of the bill that still had something left
     invoice: InvoiceOut | None  # the corrected invoice (None if nothing could be paid from credit)
     payment_order_id: int
     remaining: Money  # still owed on the corrected bill (it cost more than was paid)
@@ -530,24 +536,50 @@ class CorrectOut(BaseModel):
 def correct_invoice(
     iid: int, body: CorrectIn, db: DbSession, p: Principal = Depends(require("invoice.correct"))
 ) -> CorrectOut:
-    """A manager fixes a mistake on an issued invoice (owner, 2026-11-18). Issued invoices stay as
-    they are (ZATCA): the old one is credited in full, what was paid on it goes to the patient's
-    account, and a corrected bill is issued and paid from that money. If the corrected bill costs
+    """Fix a mistake on an issued invoice (owner, 2026-11-18; accountants too and whole bills,
+    2026-12-02). Issued invoices stay as they are (ZATCA): every invoice of the bill is credited,
+    what was paid on them goes to the patient's account, the rest still owed on the bill is
+    dropped, and a corrected bill is issued and paid from that money. If the corrected bill costs
     more, the rest is owed; if less, the difference stays on the patient's account."""
     from app.routers.billing import _AllowFreeLine, _new_po
 
     inv = db.get(Invoice, iid, with_for_update=True)
     if inv is None:
         raise not_found()
-    if db.scalar(select(Invoice.id).where(Invoice.corrects_invoice_id == inv.id).limit(1)):
-        raise err("already_corrected", status.HTTP_409_CONFLICT)
-    if inv.portion < 1:
-        # One part payment of a bill: correcting it alone would bill the services twice.
-        raise err("part_payment_invoice", status.HTTP_409_CONFLICT)
-    reason = body.reason.strip()
-    cn = ledger.issue_credit_note(
-        db, inv, f"تصحيح الفاتورة: {reason}", None, ledger.RefundIn(to_deposit=True), p
+    old_po = db.get(PaymentOrder, inv.payment_order_id, with_for_update=True)
+    bill = list(
+        db.scalars(
+            select(Invoice)
+            .where(Invoice.payment_order_id == inv.payment_order_id)
+            .order_by(Invoice.id)
+            .with_for_update()
+        )
     )
+    ids = [b.id for b in bill]
+    if db.scalar(
+        select(Invoice.id).where(Invoice.corrects_invoice_id.in_(ids)).limit(1)
+    ) or db.scalar(
+        select(PaymentOrder.id).where(PaymentOrder.corrects_invoice_id.in_(ids)).limit(1)
+    ):
+        raise err("already_corrected", status.HTTP_409_CONFLICT)
+    reason = body.reason.strip()
+    notes = []
+    for b in bill:
+        if not any(
+            ln.qty > ledger.credited_by_line(db, b.id).get(ln.id, {}).get("qty", Decimal(0))
+            for ln in db.scalars(select(InvoiceLine).where(InvoiceLine.invoice_id == b.id))
+        ):
+            continue  # already credited in full
+        notes.append(
+            ledger.issue_credit_note(
+                db, b, f"تصحيح الفاتورة: {reason}", None, ledger.RefundIn(to_deposit=True), p
+            )
+        )
+    if not notes:
+        raise err("nothing_to_credit")
+    if old_po.status == "part_paid":
+        # What was still owed on the wrong bill is not owed any more: the corrected bill replaces it.
+        ledger.close_order(db, old_po, f"تصحيح الفاتورة {inv.invoice_no}: {reason}", p)
     snap = inv.insurance or {}
     choice = documents.InsuranceChoice(
         use_insurance=bool(snap),
@@ -571,7 +603,7 @@ def correct_invoice(
     po.reception_note = f"تصحيح الفاتورة {inv.invoice_no}: {reason}"
     po.corrects_invoice_id = inv.id
     db.flush()
-    amount = min(po.patient_share, cn.refunded)
+    amount = min(po.patient_share, sum((c.refunded for c in notes), Decimal(0)))
     pays = [ledger.PaymentIn(method="deposit", amount=amount)] if amount > 0 else []
     res = ledger.collect(db, po, pays, f"تصحيح الفاتورة {inv.invoice_no}", p)
     log_event(
@@ -579,11 +611,18 @@ def correct_invoice(
         "correct_invoice",
         "invoices",
         inv.id,
-        new={"reason": reason, "credit_note": cn.credit_note_no, "payment_order": po.order_no},
+        new={
+            "reason": reason,
+            "invoices": [b.invoice_no for b in bill],
+            "credit_notes": [c.credit_note_no for c in notes],
+            "payment_order": po.order_no,
+        },
     )
     db.commit()
+    outs = [_credit_out(db, c) for c in notes]
     return CorrectOut(
-        credit_note=_credit_out(db, cn),
+        credit_note=outs[0],
+        credit_notes=outs,
         invoice=_invoice_out(db, res.invoice) if res.invoice else None,
         payment_order_id=po.id,
         remaining=ledger.order_remaining(po),

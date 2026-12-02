@@ -1283,7 +1283,8 @@
     "refundSaved": "Refund saved",
     "savePayment": "Save",
     "payments": "Payments",
-    "noPayments": "No payments yet."
+    "noPayments": "No payments yet.",
+    "correctWholeBill": "This invoice is one part payment of a bill. Correcting it corrects the whole bill: every invoice of the bill is credited, what was paid moves to the corrected bill, and the rest still owed on the old bill is dropped."
   },
   "reports": {
     "groups": {
@@ -1525,6 +1526,11 @@
     "settingsHint": "The reminder text staff send from an appointment or from WhatsApp reminders in the calendar. Placeholders: {patient} {day} {date} {time} {doctor} {room} {clinic} {phone}.",
     "templateAr": "Arabic message",
     "templateEn": "English message",
-    "preview": "Preview"
+    "preview": "Preview",
+    "sendInvoice": "Send by WhatsApp",
+    "invoiceText": "Hello {patient},\nYour invoice {no} from {clinic} dated {date}: {total} SAR, including VAT {vat} SAR.\nYour invoice is below.",
+    "invoiceHow": "1. Save the invoice as PDF. 2. Open WhatsApp: the message is ready. 3. Drag the PDF into the chat below the message, then press Send.",
+    "savePdf": "Save invoice PDF",
+    "openChat": "Open WhatsApp"
   }
 }

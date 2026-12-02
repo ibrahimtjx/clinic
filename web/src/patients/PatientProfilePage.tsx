@@ -29,6 +29,7 @@ import {
   IconChevronDown,
   IconDental,
   IconDots,
+  IconFileInvoice,
   IconFiles,
   IconHeartbeat,
   IconHistory,
@@ -293,7 +294,11 @@ function ActionBar({ patient: p }: { patient: Patient }) {
           {t('patients.sendToDoctor')}
         </Button>
       )}
-      {/* Owner, 2026-11-29: no quotations on the patient's overview; they are under the Billing tab. */}
+      {can('quotation.edit') && (
+        <Button variant="light" leftSection={<IconFileInvoice size={16} />} onClick={() => navigate(`/billing/quotation/new?patient=${p.id}`)} data-testid="profile-new-quotation">
+          {t('patients.newQuotation')}
+        </Button>
+      )}
       {can('payment.collect') && (
         <Button variant="light" leftSection={<IconCash size={16} />} onClick={() => navigate(`/patients/${p.id}/billing`)} data-testid="profile-collect">
           {t('patients.collectPayment')}

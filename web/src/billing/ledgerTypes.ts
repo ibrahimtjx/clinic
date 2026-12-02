@@ -18,6 +18,8 @@ export interface InvoiceLine {
   description_en: string;
   price: string;
   qty: string;
+  discount_amount: string;
+  discount_pct: string;
   discount: string;
   net: string;
   vat_rate: string;

@@ -60,23 +60,33 @@ test('pay later, then the cashier closes the rest with a reason', async ({ page,
   await expect(page.getByTestId('account-balance')).toContainText('0.00');
 });
 
-test('a manager corrects an issued invoice', async ({ page, baseURL }) => {
+test('the accountant corrects a part-paid bill and the invoice goes out by WhatsApp', async ({ page, baseURL }) => {
   const { order } = await bill(baseURL, '400');
   await signIn(page, 'reception');
   await page.goto('/billing/inbox');
   await page.getByTestId(`collect-${order.id}`).click();
+  await page.getByTestId('amount-0').fill('100');
   await page.getByTestId('confirm-collect').click();
   await page.getByRole('button', { name: /فتح الفاتورة|Open invoice/ }).click();
   const url = page.url();
 
   await page.context().clearCookies();
-  await signIn(page, 'manager');
+  await signIn(page, 'cashier'); // the accountant (owner, 2026-12-02)
   await page.goto(url.replace(/^https?:\/\/[^/]+/, ''));
   await page.getByTestId('correct-invoice').click();
+  await expect(page.getByText(/يصحح الفاتورة المبدئية كلها|corrects the whole bill/)).toBeVisible();
   await page.getByTestId('correct-price-0').fill('350');
   await page.getByTestId('correct-reason').fill('السعر المتفق عليه 350');
   await page.getByTestId('confirm-correct').click();
   await expect(page.getByTestId('correct-done')).toBeVisible();
   await page.getByTestId('open-corrected').click();
   await expect(page.getByTestId('invoice-links')).toContainText(/INV-/);
+
+  await page.getByTestId('wa-invoice').click();
+  await expect(page.getByTestId('wa-invoice-text')).toContainText('تجد الفاتورة أدناه');
+  await expect(page.getByTestId('wa-invoice-pdf')).toBeVisible();
+  await page.context().route('https://wa.me/**', (r) => r.fulfill({ body: 'WhatsApp' })); // no internet in tests
+  const popup = page.waitForEvent('popup');
+  await page.getByTestId('wa-invoice-open').click();
+  expect((await popup).url()).toMatch(/wa\.me\/9665\d{8}\?text=/);
 });

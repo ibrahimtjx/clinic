@@ -25,7 +25,7 @@ docker compose exec api python -m app.cli seed-dev
 | manager | Manager |
 | reception | Reception |
 | dr.reem, dr.omar | Doctor |
-| cashier | Cashier / Accountant |
+| cashier | Accountant |
 
 ## Walkthrough
 
