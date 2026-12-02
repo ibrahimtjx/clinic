@@ -42,6 +42,15 @@ def test_demo_data(db, make_user):
     assert all(a[1] <= b[1] for a, b in itertools.pairwise(invs))
     rcs = list(db.execute(select(Receipt.id, Receipt.received_at).order_by(Receipt.id)).all())
     assert all(a[1] <= b[1] for a, b in itertools.pairwise(rcs))
+    # The books balance (M13): every document posted once, expenses and bank deposits added.
+    from app.models import JournalLine
+    from app.services import accounting
+
+    assert counts["expenses"] > 10 and accounting.sync(db) == 0
+    debit, credit = db.execute(
+        select(func.sum(JournalLine.debit), func.sum(JournalLine.credit))
+    ).one()
+    assert debit == credit
     assert seed_demo(db) == {}  # only once
 
 

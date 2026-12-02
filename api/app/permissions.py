@@ -58,6 +58,7 @@ _CATALOG: list[tuple[str, list[str]]] = [
             "cashbox.close",
         ],
     ),
+    ("accounting", ["accounting.view", "accounting.edit"]),
     (
         "report",
         [
@@ -149,6 +150,8 @@ DEFAULT_ROLES: dict[str, dict] = {
                 "invoice.credit_note",
                 "invoice.correct",
                 "cashbox.close",
+                "accounting.view",
+                "accounting.edit",
                 "report.revenue",
                 "report.financial",
             ]
