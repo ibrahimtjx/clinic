@@ -9,7 +9,7 @@ const MESSAGES = {
   ca_not_found: 'لم يتم العثور على شهادة العيادة على الخادم · The clinic certificate was not found on the server',
   ca_invalid: 'الشهادة غير صالحة · The certificate is not valid',
   ca_not_trusted: 'لم تتم إضافة الشهادة · The certificate was not added',
-  unsupported_platform: 'هذا الإجراء متاح على Windows فقط · Available on Windows only',
+  unsupported_platform: 'هذا الإجراء غير متاح على هذا النظام · Not available on this system',
 };
 
 let server = '';
@@ -48,7 +48,7 @@ async function connect() {
 
 async function trust() {
   busy(true);
-  status('بانتظار تأكيد Windows… · Waiting for Windows to confirm…');
+  status('بانتظار تأكيد الجهاز… · Waiting for your computer to confirm…');
   try {
     await invoke('trust_ca', { pem });
     if (!(await invoke('check_server', { server }))) throw 'server_unreachable';

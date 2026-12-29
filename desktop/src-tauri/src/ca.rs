@@ -98,7 +98,28 @@ pub fn trust(pem: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(not(windows))]
+/// Adds the certificate to the login keychain as a trusted root. macOS asks for the user's password.
+#[cfg(target_os = "macos")]
+pub fn trust(pem: &str) -> Result<(), String> {
+    let path = std::env::temp_dir().join("clinic-ca.crt");
+    std::fs::write(&path, pem).map_err(|e| e.to_string())?;
+    let keychain = std::env::var("HOME")
+        .map(|h| format!("{h}/Library/Keychains/login.keychain-db"))
+        .map_err(|e| e.to_string())?;
+    let out = std::process::Command::new("/usr/bin/security")
+        .args(["add-trusted-cert", "-r", "trustRoot", "-k", &keychain])
+        .arg(&path)
+        .output()
+        .map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(&path);
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err("ca_not_trusted".into())
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn trust(_pem: &str) -> Result<(), String> {
     Err("unsupported_platform".into())
 }

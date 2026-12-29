@@ -1,4 +1,4 @@
-# Desktop app (Windows)
+# Desktop app (Windows and macOS)
 
 The desktop app (`desktop/`, Tauri 2) wraps the same web app the server serves. It adds what a browser
 cannot: printing straight to the PC's printers without a dialog, saving PDFs, the Windows PC name in the
@@ -14,6 +14,22 @@ Every change to `desktop/` runs the **Desktop** workflow on GitHub. Its Windows 
 
 Download them from the workflow run (Artifacts → `clinic-desktop-windows`). The installer includes the
 WebView2 bootstrapper, so it also works on PCs that do not have WebView2 yet.
+
+### macOS (from 0.12.0)
+
+The same workflow's macOS job builds `Clinic_<version>_universal.dmg` (Artifacts → `clinic-desktop-macos`):
+one app for Apple silicon and Intel Macs, macOS 11 or later. Open the .dmg and drag **Clinic** to
+Applications.
+
+The app is not signed with an Apple Developer ID yet, so the first time macOS refuses to open it. Open it
+once anyway: try to open Clinic, then System Settings → Privacy & Security → "Clinic was blocked" →
+**Open Anyway** (on older macOS: right-click Clinic → Open). If macOS says the app "is damaged", run once
+in Terminal: `xattr -cr /Applications/Clinic.app`. Signing and notarizing needs an Apple Developer account
+(USD 99 a year); with one, add its certificate to the workflow and this step goes away.
+
+On a Mac, trusting the clinic's certificate asks for the Mac user's password (it goes in the login
+keychain), and macOS asks once to allow the app on the local network. Printing works as on Windows,
+straight to the chosen printer, using the Mac's printers (System Settings → Printers & Scanners).
 
 ## First launch on each PC
 
@@ -39,8 +55,9 @@ From then on every Print button sends the document straight to the right printer
 preview opens so the user can still print with the dialog. Print previews also have "Save as PDF".
 
 How it works: a hidden window loads the print page from the server; when its data is on screen it tells
-the app, and WebView2 (Microsoft Edge's engine, part of Windows) prints it to the chosen printer. No other
-program is installed.
+the app, and the system's web engine prints it to the chosen printer: WebView2 (Microsoft Edge's engine,
+part of Windows) or, on a Mac, WebKit's print operation without the print panel. No other program is
+installed.
 
 ## WhatsApp reminders
 
