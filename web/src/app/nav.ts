@@ -1,4 +1,5 @@
 import {
+  IconBook2,
   IconCalendarEvent,
   IconChartBar,
   IconHome,
@@ -11,7 +12,7 @@ import {
 } from '@tabler/icons-react';
 
 export interface NavItem {
-  key: 'home' | 'appointments' | 'queue' | 'patients' | 'billing' | 'reports' | 'settings' | 'design';
+  key: 'home' | 'appointments' | 'queue' | 'patients' | 'billing' | 'accounting' | 'reports' | 'settings' | 'design';
   path: string;
   icon: Icon;
   /** Milestone that delivers the screen; shown on placeholder pages. */
@@ -32,6 +33,8 @@ export const NAV_ITEMS: NavItem[] = [
     icon: IconReceipt2,
     anyOf: ['quotation.view', 'invoice.view', 'payment.collect'],
   },
+  // Owner, 2026-12-02: the books, only for admin, the manager and the accountant.
+  { key: 'accounting', path: '/accounting', icon: IconBook2, anyOf: ['accounting.view'] },
   {
     key: 'reports',
     path: '/reports',

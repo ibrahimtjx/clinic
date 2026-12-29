@@ -1,7 +1,7 @@
 import { Alert, Anchor, Badge, Button, Card, Combobox, Group, InputBase, Select, SimpleGrid, Skeleton, Stack, Text, Title, useCombobox } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconChartBar, IconFileSpreadsheet, IconFileTypePdf, IconPlayerPlay, IconPrinter, IconReportMoney } from '@tabler/icons-react';
+import { IconBook2, IconChartBar, IconFileSpreadsheet, IconFileTypePdf, IconPlayerPlay, IconPrinter, IconReportMoney } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
@@ -35,7 +35,7 @@ function Catalog() {
   return (
     <Stack data-testid="reports-catalog">
       <Title order={1}>{t('nav.reports')}</Title>
-      {(['financial', 'operational'] as const).map((g) => {
+      {(['accounting', 'financial', 'operational'] as const).map((g) => {
         const items = q.data.filter((r) => r.group === g);
         if (!items.length) return null;
         return (
@@ -45,7 +45,7 @@ function Catalog() {
               {items.map((r) => (
                 <Card key={r.key} component={Link} to={`/reports/${r.key}`} withBorder data-testid={`report-${r.key}`} style={{ textDecoration: 'none' }}>
                   <Group gap="xs" mb={4}>
-                    {g === 'financial' ? <IconReportMoney size={18} /> : <IconChartBar size={18} />}
+                    {g === 'accounting' ? <IconBook2 size={18} /> : g === 'financial' ? <IconReportMoney size={18} /> : <IconChartBar size={18} />}
                     <Text fw={600}>{lang === 'ar' ? r.title_ar : r.title_en}</Text>
                   </Group>
                   <Text size="sm" c="dimmed">
@@ -61,7 +61,7 @@ function Catalog() {
   );
 }
 
-const FILTER_KEYS = ['date_from', 'date_to', 'user_id', 'doctor_id', 'patient_id', 'clinic_id', 'method', 'company_id'] as const;
+const FILTER_KEYS = ['date_from', 'date_to', 'user_id', 'doctor_id', 'patient_id', 'clinic_id', 'method', 'company_id', 'account_id'] as const;
 type FilterState = Partial<Record<(typeof FILTER_KEYS)[number], string>>;
 
 export const paramsToQuery = (sp: URLSearchParams): FilterState => Object.fromEntries(FILTER_KEYS.filter((k) => sp.get(k)).map((k) => [k, sp.get(k)!]));
@@ -89,11 +89,11 @@ function ReportView({ reportKey }: { reportKey: string }) {
     if (info && !sp.toString()) {
       const d = defaults(info);
       setDraft(d);
-      if (!info.filters.includes('patient_required')) setSp(d as Record<string, string>, { replace: true });
+      if (!info.filters.includes('patient_required') && !info.filters.includes('account_required')) setSp(d as Record<string, string>, { replace: true });
     }
   }, [info, sp, setSp]);
 
-  const ready = !!info && !!sp.toString() && (!info.filters.includes('patient_required') || !!applied.patient_id);
+  const ready = !!info && !!sp.toString() && (!info.filters.includes('patient_required') || !!applied.patient_id) && (!info.filters.includes('account_required') || !!applied.account_id);
   const result = useQuery({
     queryKey: ['reports', 'run', reportKey, sp.toString()],
     queryFn: () => api<ReportResult>(`/reports/${reportKey}`, { query: applied }),
@@ -192,7 +192,8 @@ function FilterPanel({ info, value, onChange, patientLabel, setPatientLabel, onA
         {has('user') && <Select label={t('ledger.receivedBy')} data={pick(opts.data?.users)} value={value.user_id ?? null} onChange={(v) => set({ user_id: v ?? undefined })} clearable w={170} placeholder={t('reports.all')} />}
         {has('method') && <Select label={t('ledger.method')} data={METHODS.map((m) => ({ value: m, label: t(`ledger.methods.${m}`) }))} value={value.method ?? null} onChange={(v) => set({ method: v ?? undefined })} clearable w={170} placeholder={t('reports.all')} />}
         {has('company') && <Select label={t('patients.insurance')} data={pick(opts.data?.companies)} value={value.company_id ?? null} onChange={(v) => set({ company_id: v ?? undefined })} clearable w={180} placeholder={t('reports.all')} />}
-        <Button leftSection={<IconPlayerPlay size={16} />} onClick={onApply} disabled={(has('patient_required') && !value.patient_id) || (has('doctor_required') && seesAllDoctors && !value.doctor_id)} data-testid="report-run">
+        {has('account_required') && <Select label={t('accounting.account')} data={pick(opts.data?.accounts)} value={value.account_id ?? null} onChange={(v) => set({ account_id: v ?? undefined })} searchable w={260} placeholder={t('accounting.chooseAccount')} data-testid="filter-account" />}
+        <Button leftSection={<IconPlayerPlay size={16} />} onClick={onApply} disabled={(has('patient_required') && !value.patient_id) || (has('doctor_required') && seesAllDoctors && !value.doctor_id) || (has('account_required') && !value.account_id)} data-testid="report-run">
           {t('reports.show')}
         </Button>
       </Group>
