@@ -23,6 +23,7 @@ FilterKey = Literal[
     "company",
     "patient_required",
     "doctor_required",
+    "account_required",
 ]
 
 
@@ -35,6 +36,7 @@ class Filters(BaseModel):
     clinic_id: int | None = None
     method: Literal["cash", "mada", "credit_card", "bank_transfer", "deposit"] | None = None
     company_id: int | None = None
+    account_id: int | None = None
 
     @model_validator(mode="after")
     def _order(self):
@@ -105,7 +107,7 @@ class Spec:
     key: str
     ar: str
     en: str
-    group: Literal["financial", "operational"]
+    group: Literal["financial", "operational", "accounting"]
     perms: tuple[str, ...]  # any of
     filters: tuple[FilterKey, ...]
     run: Callable[[Session, Filters], Report]
