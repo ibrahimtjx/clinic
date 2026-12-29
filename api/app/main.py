@@ -10,6 +10,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.config import get_settings
 from app.db import get_db
 from app.routers import (
+    accounting,
     appointments,
     audit,
     auth,
@@ -56,6 +57,7 @@ app.include_router(reports.router)
 app.include_router(system.router)
 app.include_router(files.router)
 app.include_router(clinical.router)
+app.include_router(accounting.router)
 
 DbSession = Annotated[Session, Depends(get_db)]
 

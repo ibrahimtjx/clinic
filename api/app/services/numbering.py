@@ -14,8 +14,15 @@ from sqlalchemy.orm import Session
 
 from app.models import NumberSequence, Setting
 
-DocType = Literal["quotation", "payment_order", "invoice", "credit_note", "receipt"]
-DOC_TYPES: tuple[DocType, ...] = ("quotation", "payment_order", "invoice", "credit_note", "receipt")
+DocType = Literal["quotation", "payment_order", "invoice", "credit_note", "receipt", "journal"]
+DOC_TYPES: tuple[DocType, ...] = (
+    "quotation",
+    "payment_order",
+    "invoice",
+    "credit_note",
+    "receipt",
+    "journal",
+)
 
 
 class NumberFormat(BaseModel):
@@ -30,6 +37,7 @@ class NumberFormats(BaseModel):
     invoice: NumberFormat = NumberFormat(prefix="INV")
     credit_note: NumberFormat = NumberFormat(prefix="CN")
     receipt: NumberFormat = NumberFormat(prefix="RC")
+    journal: NumberFormat = NumberFormat(prefix="JE")  # accounting entries (M13)
 
 
 KEY = "numbering"
