@@ -1,6 +1,6 @@
 [package]
 name = "clinic-desktop"
-version = "0.11.0"
+version = "0.12.0"
 description = "Clinic system desktop app"
 edition = "2021"
 rust-version = "1.80"
@@ -31,6 +31,13 @@ url = "2"
 webview2-com = "0.39"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com"] }
 windows-core = "0.62"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Same versions wry uses, so WKWebView is the same type.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSArray", "NSDictionary", "NSGeometry"] }
+objc2-app-kit = { version = "0.3", features = ["NSPrintInfo", "NSPrintOperation", "NSPrinter", "NSView", "NSResponder", "NSWindow"] }
+objc2-web-kit = { version = "0.3", features = ["objc2-app-kit", "WKWebView"] }
 
 [profile.release]
 codegen-units = 1
