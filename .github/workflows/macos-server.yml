@@ -1,0 +1,71 @@
+name: macOS server
+
+# The clinic server on a Mac runs the Docker setup through Docker Desktop (owner, 2026-12-29).
+# GitHub's Mac runners cannot run Docker, so the installer is tested here on Linux with its
+# Mac-only steps skipped, then packed as clinic-server-macos.zip.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: First install
+        env:
+          CLINIC_HOME: ${{ runner.temp }}/ClinicServer
+          CLINIC_ADMIN_PASSWORD: Test-admin-2026
+        run: ./macos/install.sh --yes --skip-mac-steps --no-demo
+      - name: Sign in, add a patient
+        run: |
+          set -e
+          token=$(curl -sfk https://localhost/api/auth/login -H 'content-type: application/json' \
+            -d '{"username":"admin","password":"Test-admin-2026"}' | jq -r .access_token)
+          curl -sfk https://localhost/api/patients -H "authorization: Bearer $token" -H 'content-type: application/json' \
+            -d '{"name_ar":"مريض تجربة","national_id":"1012345678","mobile":"0501234567","dob":"1990-01-01"}' >/dev/null
+          echo "TOKEN=$token" >> "$GITHUB_ENV"
+      - name: Update keeps the data
+        env:
+          CLINIC_HOME: ${{ runner.temp }}/ClinicServer
+        run: |
+          set -e
+          ./macos/install.sh --yes --skip-mac-steps
+          token=$(curl -sfk https://localhost/api/auth/login -H 'content-type: application/json' \
+            -d '{"username":"admin","password":"Test-admin-2026"}' | jq -r .access_token)
+          n=$(curl -sfk https://localhost/api/patients -H "authorization: Bearer $token" | jq .total)
+          test "$n" = 1
+          "$CLINIC_HOME/clinic" status
+      - name: Update with a new, empty database
+        env:
+          CLINIC_HOME: ${{ runner.temp }}/ClinicServer
+          CLINIC_ADMIN_PASSWORD: New-admin-2026
+        run: |
+          set -e
+          ./macos/install.sh --yes --skip-mac-steps --no-demo --new-database
+          token=$(curl -sfk https://localhost/api/auth/login -H 'content-type: application/json' \
+            -d '{"username":"admin","password":"New-admin-2026"}' | jq -r .access_token)
+          test "$(curl -sfk https://localhost/api/patients -H "authorization: Bearer $token" | jq .total)" = 0
+          zcat "$CLINIC_HOME"/old-*/database.sql.gz | grep -q "مريض تجربة"
+      - name: Logs
+        if: failure()
+        run: docker compose --project-directory "${{ runner.temp }}/ClinicServer/app" --env-file "${{ runner.temp }}/ClinicServer/.env" logs --tail 100
+      - name: Pack the download
+        run: |
+          set -e
+          out="${{ runner.temp }}/pack/ClinicServer-macOS"
+          mkdir -p "$out"
+          cp -R docker-compose.yml api web ops proxy macos "$out/"
+          cp docs/macos-server.md "$out/README.md"
+          rm -rf "$out/web/node_modules" "$out/api/.venv"
+          mv "$out/macos/Install Clinic Server.command" "$out/"
+          sed -i 's|cd "$(dirname "$0")" \&\& ./install.sh|cd "$(dirname "$0")/macos" \&\& ./install.sh|' "$out/Install Clinic Server.command"
+          (cd "${{ runner.temp }}/pack" && zip -qry clinic-server-macos.zip ClinicServer-macOS)
+      # The zip inside keeps the files' run permissions (artifact downloads do not).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clinic-server-macos
+          path: ${{ runner.temp }}/pack/clinic-server-macos.zip
+          if-no-files-found: error
