@@ -212,7 +212,7 @@ def _seed_dev_master(db) -> None:
         doc.commission_rules = [DoctorCommissionRule(percent=Decimal(30))]
         db.add(doc)
     if not db.scalar(select(SavedPhrase.id).limit(1)):
-        for i, (field, text) in enumerate(
+        for i, (field, phrase) in enumerate(
             [
                 ("chief_complaint", "ألم عند المضغ"),
                 ("chief_complaint", "حساسية للبارد"),
@@ -227,7 +227,7 @@ def _seed_dev_master(db) -> None:
                 ("appointment_note", "يفضّل الفترة المسائية"),
             ]
         ):
-            db.add(SavedPhrase(field_key=field, text=text, sort_order=(i + 1) * 10))
+            db.add(SavedPhrase(field_key=field, text=phrase, sort_order=(i + 1) * 10))
     if not db.scalar(select(InsuranceCompany.id).where(InsuranceCompany.code == "DEMO-INS")):
         company = InsuranceCompany(
             code="DEMO-INS", name_ar="تأمين تجريبي", name_en="Demo Insurance", sort_order=10
