@@ -245,3 +245,6 @@ class DraftLine(Base):
     insurance_vat: Mapped[Decimal] = mapped_column(MONEY, default=Decimal(0), server_default="0")
     teeth: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger), default=list, server_default="{}")
     price_overridden: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Materials or lab cost of this line for the doctor's commission (owner, 2026-12-02); when
+    # empty, the service's cost price times the quantity.
+    material_cost: Mapped[Decimal | None] = mapped_column(MONEY)
