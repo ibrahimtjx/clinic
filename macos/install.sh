@@ -128,9 +128,10 @@ if [ "$NEW_DB" = 1 ] && [ "$FIRST" = 0 ]; then
   compose down
   docker volume rm clinic_pg_data clinic_patient_files clinic_wal_staging >/dev/null
   # The old backups belong to the old database: move them aside too.
+  # Moved inside a container: the backup files belong to the backup service's user.
   if [ -n "${BACKUP_DIR:-}" ] && [ -d "$BACKUP_DIR" ]; then
-    mkdir -p "$BACKUP_DIR/$stamp"
-    for d in wal base files dumps; do [ -e "$BACKUP_DIR/$d" ] && mv "$BACKUP_DIR/$d" "$BACKUP_DIR/$stamp/"; done
+    docker run --rm -v "$BACKUP_DIR":/b alpine sh -c \
+      "mkdir -p /b/$stamp && for d in wal base files dumps; do [ -e /b/\$d ] && mv /b/\$d /b/$stamp/; done; true"
   fi
   info "Old data kept in $old (database.sql.gz, patient-files.tgz)."
   FIRST=1   # a new admin is needed
