@@ -146,12 +146,14 @@ info "Running."
 # ---- 6. The first admin (and demo data if wanted)
 if [ "$FIRST" = 1 ]; then
   say "The admin account"
-  if [ -z "$ADMIN_PASSWORD" ]; then
-    if [ "$YES" = 1 ]; then ADMIN_PASSWORD="Clinic-$(rand 4)"; else
-      read -r -s -p "  Password for '$ADMIN_USER' (at least 10 characters): " ADMIN_PASSWORD </dev/tty; echo
-    fi
-  fi
-  compose exec -T api python -m app.cli create-admin --username "$ADMIN_USER" --name-ar "$ADMIN_NAME" --name-en "Administrator" --password "$ADMIN_PASSWORD"
+  if [ -z "$ADMIN_PASSWORD" ] && [ "$YES" = 1 ]; then ADMIN_PASSWORD="Clinic-$(rand 4)"; fi
+  # Ask until the server accepts it: an empty or short password used to end the install here.
+  until [ ${#ADMIN_PASSWORD} -ge 10 ] && compose exec -T api python -m app.cli create-admin \
+      --username "$ADMIN_USER" --name-ar "$ADMIN_NAME" --name-en "Administrator" --password "$ADMIN_PASSWORD"; do
+    [ "$YES" = 1 ] && { echo "The admin password was not accepted." >&2; exit 1; }
+    [ -n "$ADMIN_PASSWORD" ] && info "Not accepted. Use at least 10 characters, letters and numbers."
+    read -r -s -p "  Password for '$ADMIN_USER' (at least 10 characters): " ADMIN_PASSWORD </dev/tty; echo
+  done
   [ "$YES" = 1 ] && [ -z "${CLINIC_ADMIN_PASSWORD:-}" ] && info "Admin password: $ADMIN_PASSWORD (change it after signing in)"
   if [ -z "$DEMO" ]; then yesno "Add fake demo patients and activity to try the system (not for real use)?" "n" && DEMO=1 || DEMO=0; fi
   if [ "$DEMO" = 1 ]; then
