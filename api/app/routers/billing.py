@@ -375,6 +375,41 @@ def _order_list_out(db: Session, rows: list) -> list:
     return out
 
 
+def _quotation_list_out(db: Session, rows: list) -> list:
+    """_doc_out(..., "quotation", with_lines=False) for many quotations in a few queries."""
+    if not rows:
+        return []
+    ids = [d.id for d in rows]
+    patients = {
+        pt.id: pt
+        for pt in db.scalars(select(Patient).where(Patient.id.in_({d.patient_id for d in rows})))
+    }
+    names = _names(db, {d.created_by for d in rows})
+    latest = (
+        select(func.max(PaymentOrder.id))
+        .where(PaymentOrder.quotation_id.in_(ids), PaymentOrder.deleted_at.is_(None))
+        .group_by(PaymentOrder.quotation_id)
+    )
+    pos = list(db.scalars(select(PaymentOrder).where(PaymentOrder.id.in_(latest))))
+    bills = {b.id: b for b in _order_list_out(db, pos)}
+    by_quote = {po.quotation_id: po for po in pos}
+    out = []
+    for doc in rows:
+        o = QuotationOut.model_validate(doc)
+        pt = patients[doc.patient_id]
+        o.patient_name_ar, o.patient_name_en, o.patient_file_no = pt.name_ar, pt.name_en, pt.file_no
+        o.created_by_name = names.get(doc.created_by)
+        po = by_quote.get(doc.id)
+        if po is not None:
+            bill = bills[po.id]
+            o.order_id, o.order_status, o.sent_at = po.id, po.status, po.sent_at
+            o.reception_note, o.paid_amount = po.reception_note, po.paid_amount
+            o.remaining = bill.remaining if po.status != "sent" else po.patient_share
+            o.invoices = bill.invoices
+        out.append(o)
+    return out
+
+
 def _check_doc_refs(
     db: Session, patient_id: int, doctor_id: int | None, plan_id: int | None
 ) -> Doctor | None:
@@ -421,10 +456,12 @@ def list_quotations(
     if status_:
         q = q.where(Quotation.status == status_)
     rows = list(db.scalars(q.order_by(Quotation.id.desc()).limit(limit)))
+    today = _today(db)
     for r in rows:
-        _expire(db, r)
+        if r.status in ("draft", "sent") and r.valid_until and r.valid_until < today:
+            r.status = "expired"  # as _expire, with today looked up once
     db.commit()
-    return [_doc_out(db, r, "quotation", with_lines=False) for r in rows]
+    return _quotation_list_out(db, rows)
 
 
 @router.get("/quotations/{qid}", response_model=QuotationOut)
