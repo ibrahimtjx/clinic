@@ -23,6 +23,7 @@ test('the accountant adds a doctor with commission and prepares the month', asyn
   // One payroll a month: open this month's if another test already prepared it.
   const month = new Date().toISOString().slice(0, 7);
   const label = `${month.slice(5)}/${month.slice(0, 4)}`;
+  await page.waitForLoadState('networkidle'); // the list of months has loaded
   if (await runs.locator('tr', { hasText: label }).count()) await runs.locator('tr', { hasText: label }).click();
   else await page.getByTestId('create-run').click();
   await expect(page.getByTestId('run-view')).toBeVisible();

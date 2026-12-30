@@ -12,7 +12,8 @@ export function errorMessage(t: TFunction, err: unknown, lang: 'ar' | 'en' = 'ar
     if (err.code === 'stale_record') {
       return t('errors.stale_record', { name: (err.detail?.updated_by as string) ?? t('errors.someone') });
     }
-    return t(`errors.${err.code}`, { defaultValue: t('errors.generic') });
+    // The error's details (a limit, a date, totals) fill the message's {{placeholders}}.
+    return t(`errors.${err.code}`, { ...(err.detail ?? {}), defaultValue: t('errors.generic') });
   }
   return t('errors.generic');
 }
