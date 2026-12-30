@@ -39,6 +39,9 @@ Edit `.env` (`nano .env`). On **both** servers the same values for: `POSTGRES_US
 `POSTGRES_DB`, `JWT_SECRET`, `REPLICATION_PASSWORD`, `MONITOR_PASSWORD`, `SERVER_NAME` (e.g.
 `clinic-server`). Make each password with `openssl rand -hex 24`. Uncomment and set `BACKUP_DIR` and
 `BACKUP_KEY_FILE`.
+So the PCs can also type the server's IP address, add `EXTRA_HOSTS="localhost 192.168.1.10"`,
+`EXTRA_HTTP_HOSTS="http://localhost http://192.168.1.10"` and `DEFAULT_SNI=192.168.1.10` (this
+server's own address).
 
 | Setting | Primary (192.168.1.10) | Standby (192.168.1.11) |
 |---|---|---|

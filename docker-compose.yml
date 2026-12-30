@@ -9,6 +9,11 @@ services:
       - "${HTTPS_PORT:-443}:443"
     environment:
       SERVER_NAME: ${SERVER_NAME:-localhost}
+      # More names and IP addresses for the same site, e.g. "localhost 192.168.1.20" (the Mac
+      # installer fills them in), so the PCs can also use the server's IP address.
+      EXTRA_HOSTS: ${EXTRA_HOSTS:-}
+      EXTRA_HTTP_HOSTS: ${EXTRA_HTTP_HOSTS:-}
+      DEFAULT_SNI: ${DEFAULT_SNI:-localhost}
     volumes:
       - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data # holds the internal CA; backed up nightly by ops

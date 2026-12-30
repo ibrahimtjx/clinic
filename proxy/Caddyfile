@@ -1,4 +1,7 @@
 {
+	# A PC that types the server's IP address sends no name: answer with this address's certificate.
+	# (Behind Docker, Caddy cannot see which address was used; the Mac installer sets it.)
+	default_sni {$DEFAULT_SNI:localhost}
 	# Clinic-local certificate authority (SPEC 3.3). Its root certificate is installed once on each client PC.
 	pki {
 		ca local {
@@ -9,7 +12,7 @@
 
 # Plain HTTP only for the clinic CA certificate (first launch of the desktop app, SPEC 2 Rules):
 # it cannot be fetched over HTTPS before it is trusted. Its fingerprint is checked by a person.
-http://{$SERVER_NAME:localhost} {
+http://{$SERVER_NAME:localhost} {$EXTRA_HTTP_HOSTS} {
 	handle /ca.crt {
 		root * /data/caddy/pki/authorities/local
 		rewrite * /root.crt
@@ -21,7 +24,7 @@ http://{$SERVER_NAME:localhost} {
 	}
 }
 
-{$SERVER_NAME:localhost} {
+{$SERVER_NAME:localhost} {$EXTRA_HOSTS} {
 	tls internal
 
 	header {

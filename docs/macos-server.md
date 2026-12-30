@@ -35,13 +35,18 @@ Docker Desktop is free for businesses with fewer than 250 employees and under US
      a name in the router (for example `clinic-server`), type that instead.
    - **Backup folder**: choose a folder on the external drive, for example
      `/Volumes/Backup/clinic`.
-   - **Admin password**: at least 10 characters.
+   - **Admin password**: at least 10 characters, typed twice. Nothing shows on screen while you type;
+     press Enter when done. If it is too short or the two don't match, it asks again.
    - **Demo data**: answer `n` for the real clinic. Answer `y` only on a Mac you use to try the system.
-4. macOS asks for the Mac's password once. This turns off sleep and makes the Mac start again after a
-   power cut.
+     It is asked every time you run the installer (like on Windows); the system refuses to add demo data
+     once there are real patients.
+4. macOS asks for the Mac's password: to trust the clinic certificate on this Mac (so its browsers
+   open the system without a warning), and to turn off sleep and start the Mac again after a power cut.
 
 The first install takes 5 to 15 minutes. When it finishes, it shows the address, for example
-`https://Clinic-Mac.local`.
+`https://Clinic-Mac.local`, the Mac's IP address (PCs that cannot find the name can type
+`https://192.168.1.20` instead), and the certificate fingerprint. All of it is also written in
+`~/ClinicServer/README.txt`.
 
 ## 3. Keep it running
 
@@ -73,6 +78,9 @@ Run these in Terminal on the server Mac:
 | `~/ClinicServer/clinic stop` / `start` | Stops or starts the clinic system |
 | `~/ClinicServer/clinic logs api` | Shows recent messages (api, web, db, proxy, ops) |
 | `~/ClinicServer/clinic reset-password USER` | Gives a user who forgot their password a temporary one |
+| `~/ClinicServer/clinic create-admin` | Makes an administrator, e.g. if the install stopped before it did |
+| `~/ClinicServer/clinic demo` | Adds fake demo patients and activity (refused once there are real patients) |
+| `~/ClinicServer/clinic addresses` | After the Mac's IP address changed: lets the PCs use the new one |
 | `~/ClinicServer/clinic ca` | Shows the certificate fingerprint |
 
 ## Updating
@@ -98,6 +106,8 @@ Everything is in `~/ClinicServer` (your home folder → ClinicServer):
   Keep it private.
 - `backup.key`: encrypts every backup. **Print it and keep it in a safe.** Without it, the backups
   cannot be restored.
+- `README.txt`: the address, IP address, certificate fingerprint and where everything is.
+- `clinic-ca.crt`: the clinic certificate, for PCs that need it by hand.
 - `app/`: the installed version of the system.
 - `install.log`: what each install or update did.
 

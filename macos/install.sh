@@ -48,6 +48,26 @@ ask() {  # ask "question" default -> answer (default when --yes)
 yesno() { [ "$(ask "$1 (y/n)" "$2")" = "y" ]; }
 rand() { openssl rand -hex "$1"; }
 compose() { docker compose --project-directory "$APP" --env-file "$ENV_FILE" -f "$APP/docker-compose.yml" "$@"; }
+set_env() {  # set_env KEY VALUE: replace or add one line in .env
+  grep -v "^$1=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+  printf '%s="%s"\n' "$1" "$2" >> "$ENV_FILE.tmp"
+  mv "$ENV_FILE.tmp" "$ENV_FILE"; chmod 600 "$ENV_FILE"
+}
+flush_tty() { [ "$YES" = 1 ] || while read -r -t 1 -n 1000 _ 2>/dev/null </dev/tty; do :; done; }  # keys pressed while waiting
+primary_ip() {  # the address the PCs should use (Wi-Fi or Ethernet)
+  if command -v ipconfig >/dev/null 2>&1; then
+    ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true
+  else
+    hostname -I 2>/dev/null | awk '{print $1}'
+  fi
+}
+local_ips() {  # this Mac's network addresses, for the certificate (PCs may type the IP instead of the name)
+  if command -v ifconfig >/dev/null 2>&1; then
+    ifconfig 2>/dev/null | awk '/inet /{print $2}' | grep -v -e '^127\.' -e '^169\.254\.' | sort -u | tr '\n' ' '
+  else  # Linux (the CI test)
+    hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9.]+$' | grep -v -e '^127\.' -e '^169\.254\.' | sort -u | tr '\n' ' '
+  fi
+}
 
 mkdir -p "$HOME_DIR"
 exec > >(tee -a "$LOG") 2>&1
@@ -138,6 +158,17 @@ if [ "$NEW_DB" = 1 ] && [ "$FIRST" = 0 ]; then
 fi
 
 # ---- 5. Build and start
+# The names and addresses the PCs may use, refreshed on every run (the IP address can change).
+extra="localhost $(local_ips)"; extra="${extra% }"
+http_extra=""; for h in $extra; do http_extra="$http_extra http://$h"; done
+set_env EXTRA_HOSTS "$extra"; set_env EXTRA_HTTP_HOSTS "${http_extra# }"
+ip="$(primary_ip)"; set_env DEFAULT_SNI "${ip:-localhost}"
+if [ -z "$(compose ps -q proxy 2>/dev/null)" ] && command -v lsof >/dev/null 2>&1; then
+  for port in 80 443; do
+    owner="$(lsof -nP -iTCP:$port -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $1}' || true)"
+    [ -z "$owner" ] || die "port $port is already used by '$owner'. Stop that program (and stop it starting with the Mac), then run this again."
+  done
+fi
 say "Building and starting the clinic system (the first time takes several minutes)…"
 [ "$BUILD" = 1 ] && compose build
 compose up -d --wait
@@ -148,16 +179,53 @@ if [ "$FIRST" = 1 ]; then
   say "The admin account"
   if [ -z "$ADMIN_PASSWORD" ] && [ "$YES" = 1 ]; then ADMIN_PASSWORD="Clinic-$(rand 4)"; fi
   # Ask until the server accepts it: an empty or short password used to end the install here.
+  flush_tty
   until [ ${#ADMIN_PASSWORD} -ge 10 ] && compose exec -T api python -m app.cli create-admin \
       --username "$ADMIN_USER" --name-ar "$ADMIN_NAME" --name-en "Administrator" --password "$ADMIN_PASSWORD"; do
     [ "$YES" = 1 ] && { echo "The admin password was not accepted." >&2; exit 1; }
-    [ -n "$ADMIN_PASSWORD" ] && info "Not accepted. Use at least 10 characters, letters and numbers."
+    [ -n "$ADMIN_PASSWORD" ] && info "Not accepted: at least 10 characters, and not the same as the username."
+    info "Typing does not show on screen; press Enter when done."
     read -r -s -p "  Password for '$ADMIN_USER' (at least 10 characters): " ADMIN_PASSWORD </dev/tty; echo
+    read -r -s -p "  The same password again: " again </dev/tty; echo
+    if [ "$ADMIN_PASSWORD" != "$again" ]; then info "The two passwords are different. Try again."; ADMIN_PASSWORD=""; fi
   done
+  info "Admin account: $ADMIN_USER"
   [ "$YES" = 1 ] && [ -z "${CLINIC_ADMIN_PASSWORD:-}" ] && info "Admin password: $ADMIN_PASSWORD (change it after signing in)"
-  if [ -z "$DEMO" ]; then yesno "Add fake demo patients and activity to try the system (not for real use)?" "n" && DEMO=1 || DEMO=0; fi
-  if [ "$DEMO" = 1 ]; then
-    compose exec -T api python -m app.cli seed-demo
+fi
+
+# ---- 6b. Demo data, asked on every run like the Windows installer. The system refuses when the
+# database already has real patients, so this can never mix fake data into a working clinic.
+if [ -z "$DEMO" ]; then
+  flush_tty
+  yesno "Add fake demo patients and activity to try the system (not for real use)?" "n" && DEMO=1 || DEMO=0
+fi
+if [ "$DEMO" = 1 ]; then
+  say "Adding demo data (a few minutes)…"
+  compose exec -T api python -m app.cli seed-demo || info "Demo data was not added (see above)."
+fi
+
+# ---- 6c. The clinic certificate: its fingerprint, and trusted on this Mac (like the Windows server)
+CA_FILE="$HOME_DIR/clinic-ca.crt"
+for _ in $(seq 1 30); do
+  compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt > "$CA_FILE.tmp" 2>/dev/null && [ -s "$CA_FILE.tmp" ] && break
+  sleep 2
+done
+FINGERPRINT=""
+if [ -s "$CA_FILE.tmp" ]; then
+  mv "$CA_FILE.tmp" "$CA_FILE"
+  FINGERPRINT="$(openssl x509 -in "$CA_FILE" -noout -fingerprint -sha256 | cut -d= -f2)"
+else
+  rm -f "$CA_FILE.tmp"; info "The clinic certificate is not ready yet: see it later with $HOME_DIR/clinic ca"
+fi
+if [ "$SKIP_MAC" = 0 ] && [ -n "$FINGERPRINT" ]; then
+  if security find-certificate -c "Clinic Local CA" -Z "$HOME/Library/Keychains/login.keychain-db" 2>/dev/null \
+      | grep -q "$(echo "$FINGERPRINT" | tr -d :)"; then
+    info "The clinic certificate is already trusted on this Mac."
+  else
+    info "macOS asks for your password to trust the clinic certificate on this Mac:"
+    security add-trusted-cert -r trustRoot -k "$HOME/Library/Keychains/login.keychain-db" "$CA_FILE" \
+      && info "Trusted: browsers on this Mac open the clinic system without a warning." \
+      || info "Not trusted: browsers on this Mac will warn about the certificate. Run this installer again to retry."
   fi
 fi
 
@@ -177,21 +245,45 @@ if [ "$SKIP_MAC" = 0 ]; then
 PLIST
   launchctl unload "$agent" 2>/dev/null || true
   launchctl load "$agent" && info "Docker Desktop (and the clinic system with it) starts when this Mac user signs in."
-  info "macOS asks for your password to stop the Mac sleeping and to restart it after a power cut:"
-  if sudo pmset -a sleep 0 disksleep 0 womp 1 autorestart 1; then
-    info "Sleep off; restart after power failure on."
+  if pmset -g 2>/dev/null | grep -Eq '^ *sleep +0( |$)' && pmset -g 2>/dev/null | grep -Eq '^ *autorestart +1'; then
+    info "Sleep is already off and the Mac restarts after a power cut."
   else
-    info "Skipped: set System Settings → Energy → 'Prevent automatic sleeping' yourself."
+    info "macOS asks for your password to stop the Mac sleeping and to restart it after a power cut:"
+    flush_tty
+    if sudo pmset -a sleep 0 disksleep 0 womp 1 autorestart 1; then
+      info "Sleep off; restart after power failure on."
+    else
+      info "Skipped: set System Settings → Energy → 'Prevent automatic sleeping' yourself."
+    fi
+  fi
+  if [ "$(fdesetup isactive 2>/dev/null)" = "true" ]; then
+    info "FileVault is on, so this Mac cannot sign in by itself: after a restart, someone must sign in for the clinic system to start."
+  else
+    info "Turn on automatic sign-in so the system comes back after a restart: System Settings → Users & Groups → 'Automatically log in as'."
   fi
   if pmset -g batt 2>/dev/null | grep -q InternalBattery; then
     info "This is a laptop: keep it plugged in and open. A closed lid makes it sleep."
   fi
 fi
 
-# ---- 8. Done
-ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || true)"
+# ---- 8. Done: the same summary as the Windows server's README.txt
+cat > "$HOME_DIR/README.txt" <<README
+Clinic Server (Mac)
+===================
+Open:              https://${SERVER_NAME}   (also https://localhost on this Mac)
+Or by IP address:  https://${ip:-(no network address found)}   (give this Mac a fixed address in the router)
+Administrator:     ${ADMIN_USER}
+Clinic CA:         ${CA_FILE}
+CA fingerprint:    ${FINGERPRINT:-run: $HOME_DIR/clinic ca}   (compare it in the desktop app's first-launch screen)
+Backups:           ${BACKUP_DIR}   (encrypted; nightly at 02:00, database changes every few minutes)
+Backup key:        ${KEY_FILE}
+                   PRINT THIS KEY AND KEEP IT IN THE SAFE. Without it backups cannot be restored.
+Settings:          ${ENV_FILE}
+Log:               ${LOG}
+Commands:          ${HOME_DIR}/clinic status | stop | start | logs | reset-password USER | create-admin | demo | addresses | ca
+README
 say "Done. The clinic system is at https://${SERVER_NAME}"
-[ -n "$ip" ] && info "This Mac's address on the network: $ip (give it a fixed address in the router)."
 info "On each clinic PC or Mac: install the desktop app and enter: ${SERVER_NAME}"
-info "Settings: $ENV_FILE   Backup key: $KEY_FILE   Log: $LOG"
-info "Status, stop, start, logs, reset a password: $HOME_DIR/clinic  (see docs/macos-server.md)"
+[ -n "$ip" ] && info "If a PC cannot find that name, it can use this Mac's IP address instead: ${ip}"
+[ -n "$FINGERPRINT" ] && info "Certificate fingerprint (compare it on each PC): ${FINGERPRINT}"
+info "All of this is written in $HOME_DIR/README.txt"
