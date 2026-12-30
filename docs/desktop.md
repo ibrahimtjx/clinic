@@ -107,3 +107,7 @@ PCs update the next time the app starts.
 
 Settings → This PC → Change server (the app restarts at the first-launch screen). Useful when moving to
 the standby server (SPEC 15).
+
+If the server cannot be reached when the app opens (it is off, or its address changed), the app stays
+on its first screen, says so and tries again every 10 seconds. Correct the address there and press
+Continue if the server moved (from 0.12.1).

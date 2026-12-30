@@ -67,6 +67,31 @@ $('back').addEventListener('click', () => {
   $('step-server').hidden = false;
   status('');
 });
+// A PC that is already set up opens the clinic system once its server answers. If the server is
+// off or its address changed, stay here: keep trying, and let the address be corrected.
+let retry = null;
+async function reopen(saved) {
+  try {
+    if (await invoke('check_server', { server: saved })) {
+      clearTimeout(retry);
+      await invoke('set_server', { server: saved });
+      return;
+    }
+  } catch {
+    /* shown below */
+  }
+  status(
+    `تعذر الوصول إلى الخادم ${saved.replace('https://', '')}. تأكد أن الخادم يعمل، أو صحّح العنوان. ستتم المحاولة مرة أخرى تلقائيًا. · ` +
+      `Cannot reach the server ${saved.replace('https://', '')}. Check that it is on, or correct the address. Trying again automatically.`,
+    true,
+  );
+  retry = setTimeout(() => reopen(saved), 10000);
+}
+
 invoke('get_config').then((c) => {
-  if (c.server) $('server').value = c.server.replace('https://', '');
+  if (!c.server) return;
+  $('server').value = c.server.replace('https://', '');
+  status('جارٍ الاتصال… · Connecting…');
+  reopen(c.server);
 });
+$('server').addEventListener('input', () => clearTimeout(retry));

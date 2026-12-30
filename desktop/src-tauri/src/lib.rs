@@ -36,9 +36,21 @@ struct DesktopInfo {
 }
 
 fn machine_name() -> String {
-    std::env::var("COMPUTERNAME")
-        .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "PC".into())
+    // Windows sets COMPUTERNAME; a Mac app gets no HOSTNAME, so ask macOS for the computer's name.
+    if let Ok(name) = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")) {
+        return name;
+    }
+    #[cfg(target_os = "macos")]
+    if let Ok(out) = std::process::Command::new("/usr/sbin/scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+    {
+        let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if !name.is_empty() {
+            return name;
+        }
+    }
+    "PC".into()
 }
 
 fn grant_server(app: &AppHandle, server: &str) -> Result<(), String> {
@@ -256,9 +268,10 @@ pub fn run() {
             open_whatsapp
         ])
         .setup(|app| {
+            // The setup page opens the saved server once it answers (and offers to change it
+            // when it does not), instead of a blank error page when the server is off.
             let handle = app.handle().clone();
-            if let Some(server) = config::load(&handle).server {
-                open_server(&handle, &server)?;
+            if config::load(&handle).server.is_some() {
                 // Quietly look for an update from the clinic server at start.
                 tauri::async_runtime::spawn(async move {
                     let _ = check_update(handle).await;

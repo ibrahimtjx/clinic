@@ -62,7 +62,14 @@ pub async fn fetch(server: &str) -> Result<CaInfo, String> {
     let host = server.trim_start_matches("https://");
     let host = host.split(':').next().unwrap_or(host);
     let url = format!("http://{host}/ca.crt");
-    let pem = reqwest::get(&url)
+    // A wrong address should fail in seconds, not after the system's long connection timeout.
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let pem = client
+        .get(&url)
+        .send()
         .await
         .map_err(|_| "server_unreachable".to_string())?
         .error_for_status()
