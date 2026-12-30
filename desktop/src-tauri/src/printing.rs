@@ -1,8 +1,9 @@
 //! Printing without a dialog (SPEC 3.8, milestone M0.5/M10).
 //!
 //! The web app asks for a print page of the clinic server to be printed. A hidden window loads that
-//! page; when its data is on screen the page calls `print_ready`, and WebView2 prints it straight to
-//! the PC's chosen printer (or saves a PDF). No external program is involved.
+//! page; when its data is on screen the page calls `print_ready`, and the web view prints it straight
+//! to the PC's chosen printer (or saves a PDF): WebView2 on Windows, WKWebView's print operation on
+//! macOS (owner, 2026-12-29: a Mac version). No external program is involved.
 
 use std::{
     collections::HashMap,
@@ -16,7 +17,7 @@ use std::{
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::oneshot;
 
-#[cfg_attr(not(windows), allow(dead_code))] // printing is Windows-only
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))] // Windows and macOS
 pub enum Mode {
     Print { printer: String },
     Pdf { path: String },
@@ -173,7 +174,116 @@ mod platform {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+mod platform {
+    //! NSPrintOperation from the WKWebView, without the print or progress panels. A PDF is a print
+    //! job saved to a file. Needs macOS 11 (`printOperationWithPrintInfo:`).
+    use std::ffi::c_void;
+    use std::sync::OnceLock;
+
+    use objc2::rc::Retained;
+    use objc2::runtime::{AnyObject, Bool, NSObject};
+    use objc2::{define_class, msg_send, sel, AllocAnyThread};
+    use objc2_app_kit::{
+        NSPrintInfo, NSPrintJobSavingURL, NSPrintOperation, NSPrintSaveJob, NSPrinter,
+        NSPrintingPaginationMode, NSWindow,
+    };
+    use objc2_foundation::{NSString, NSURL};
+    use objc2_web_kit::WKWebView;
+
+    use super::{reply, Mode, Reply};
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "ClinicPrintDelegate"]
+        struct PrintDelegate;
+
+        impl PrintDelegate {
+            #[unsafe(method(printOperationDidRun:success:contextInfo:))]
+            fn did_run(&self, _op: &NSPrintOperation, success: Bool, info: *mut c_void) {
+                // SAFETY: `info` is the Box given to runOperationModalForWindow below, used once.
+                let tx = unsafe { Box::from_raw(info.cast::<Reply>()) };
+                let r = if success.as_bool() { Ok(()) } else { Err("print_failed".to_string()) };
+                reply(&tx, r);
+            }
+        }
+    );
+
+    /// One delegate for the app's lifetime (the print operation does not keep it alive).
+    fn delegate() -> &'static AnyObject {
+        static DELEGATE: OnceLock<usize> = OnceLock::new();
+        let ptr = *DELEGATE.get_or_init(|| {
+            let d: Retained<PrintDelegate> = unsafe { msg_send![PrintDelegate::alloc(), init] };
+            Retained::into_raw(d) as usize
+        });
+        // SAFETY: leaked above, so it lives as long as the app.
+        unsafe { &*(ptr as *const AnyObject) }
+    }
+
+    pub fn print(w: tauri::webview::PlatformWebview, mode: Mode, tx: Reply) {
+        // SAFETY: wry hands out its WKWebView and NSWindow; this runs on the main thread.
+        let (webview, window) = unsafe {
+            (
+                &*w.inner().cast::<WKWebView>(),
+                &*w.ns_window().cast::<NSWindow>(),
+            )
+        };
+        let info = NSPrintInfo::new();
+        // About 10 mm all round, as the print pages expect; pages split down, never across.
+        for set in [
+            NSPrintInfo::setTopMargin,
+            NSPrintInfo::setBottomMargin,
+            NSPrintInfo::setLeftMargin,
+            NSPrintInfo::setRightMargin,
+        ] {
+            set(&info, 28.0);
+        }
+        info.setHorizontalPagination(NSPrintingPaginationMode::Fit);
+        info.setVerticalPagination(NSPrintingPaginationMode::Automatic);
+        match mode {
+            Mode::Print { printer } => {
+                if !printer.is_empty() {
+                    match NSPrinter::printerWithName(&NSString::from_str(&printer)) {
+                        Some(p) => info.setPrinter(&p),
+                        None => return reply(&tx, Err("printer_not_found".into())),
+                    }
+                }
+            }
+            Mode::Pdf { path } => unsafe {
+                info.setJobDisposition(NSPrintSaveJob);
+                let url = NSURL::fileURLWithPath(&NSString::from_str(&path));
+                let url: &AnyObject = url.as_ref();
+                info.dictionary().insert(NSPrintJobSavingURL, url);
+            },
+        }
+        unsafe {
+            let op = webview.printOperationWithPrintInfo(&info);
+            op.setShowsPrintPanel(false);
+            op.setShowsProgressPanel(false);
+            // WebKit prints blank pages unless the operation's view has the web view's size.
+            if let Some(view) = op.view() {
+                view.setFrame(webview.bounds());
+            }
+            let ctx = Box::into_raw(Box::new(tx));
+            op.runOperationModalForWindow_delegate_didRunSelector_contextInfo(
+                window,
+                Some(delegate()),
+                Some(sel!(printOperationDidRun:success:contextInfo:)),
+                ctx.cast(),
+            );
+        }
+    }
+
+    /// Printer names as macOS shows them (the names `printerWithName` takes).
+    pub fn printers() -> Vec<String> {
+        NSPrinter::printerNames()
+            .iter()
+            .map(|n| n.to_string())
+            .collect()
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 mod platform {
     use super::{reply, Mode, Reply};
 

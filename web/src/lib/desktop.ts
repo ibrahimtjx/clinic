@@ -1,5 +1,5 @@
 /**
- * Bridge to the Windows desktop app (SPEC 2, 3.8, milestone M10). The same web app runs in a normal
+ * Bridge to the desktop app for Windows and macOS (SPEC 2, 3.8, milestone M10). The same web app runs in a normal
  * browser, where none of this exists and everything falls back to browser behaviour.
  */
 
