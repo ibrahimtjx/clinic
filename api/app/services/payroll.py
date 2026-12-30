@@ -254,7 +254,9 @@ def build(db: Session, run: PayrollRun) -> None:
             carry_in = _carry_before(db, e.id, run)
         total = calc + carry_in
         commission, carry_out = max(ZERO, total), min(ZERO, total)
-        base = min(e.gosi_wage, s.gosi_wage_cap)
+        # GOSI counts the same days as the salary: someone who joins on the 30th
+        # pays two days' contributions, not a whole month's.
+        base = money(min(e.gosi_wage, s.gosi_wage_cap) * days / days_in_month)
         ee = er = ZERO
         if e.gosi_scheme != "none":
             if e.saudi:
