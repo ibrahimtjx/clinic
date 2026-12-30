@@ -322,6 +322,59 @@ def _doc_out(
     return o
 
 
+def _order_list_out(db: Session, rows: list) -> list:
+    """_doc_out(..., "payment_order", with_lines=False) for many bills in a few queries (it was
+    four or five queries per bill)."""
+    if not rows:
+        return []
+    ids = [d.id for d in rows]
+    patients = {
+        pt.id: pt
+        for pt in db.scalars(select(Patient).where(Patient.id.in_({d.patient_id for d in rows})))
+    }
+    names = _names(db, {d.created_by for d in rows} | {d.sent_by for d in rows})
+    quotes = dict(
+        db.execute(
+            select(Quotation.id, Quotation.quotation_no).where(
+                Quotation.id.in_({d.quotation_id for d in rows if d.quotation_id})
+            )
+        ).all()
+    )
+    invs: dict[int, list] = {}
+    for po, i, n, sh, at in db.execute(
+        select(
+            Invoice.payment_order_id,
+            Invoice.id,
+            Invoice.invoice_no,
+            Invoice.patient_share,
+            Invoice.issued_at,
+        )
+        .where(Invoice.payment_order_id.in_(ids))
+        .order_by(Invoice.id)
+    ):
+        invs.setdefault(po, []).append((i, n, sh, at))
+    out = []
+    for doc in rows:
+        o = PaymentOrderOut.model_validate(doc)
+        pt = patients[doc.patient_id]
+        o.patient_name_ar, o.patient_name_en, o.patient_file_no = pt.name_ar, pt.name_en, pt.file_no
+        o.created_by_name = names.get(doc.created_by)
+        o.sent_by_name = names.get(doc.sent_by)
+        if doc.quotation_id:
+            o.quotation_no = quotes.get(doc.quotation_id)
+        mine = invs.get(doc.id, [])
+        o.invoices = [
+            {"id": i, "invoice_no": n, "patient_share": f"{sh:.2f}", "issued_at": at.isoformat()}
+            for i, n, sh, at in mine
+        ]
+        if mine:
+            o.invoice_id, o.invoice_no = mine[-1][0], mine[-1][1]
+        if doc.status in ("part_paid", "paid"):
+            o.remaining = doc.patient_share - doc.paid_amount
+        out.append(o)
+    return out
+
+
 def _check_doc_refs(
     db: Session, patient_id: int, doctor_id: int | None, plan_id: int | None
 ) -> Doctor | None:
@@ -639,10 +692,7 @@ def list_payment_orders(
     if status_:
         q = q.where(PaymentOrder.status == status_)
     order = (PaymentOrder.sent_at.asc(),) if status_ == "sent" else (PaymentOrder.id.desc(),)
-    return [
-        _doc_out(db, r, "payment_order", with_lines=False)
-        for r in db.scalars(q.order_by(*order).limit(limit))
-    ]
+    return _order_list_out(db, list(db.scalars(q.order_by(*order).limit(limit))))
 
 
 @router.get("/payment-orders/waiting-count")

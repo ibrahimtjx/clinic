@@ -1,3 +1,4 @@
+from app.models import indexes as _indexes  # noqa: F401  (extra indexes, see the module)
 from app.models.accounting import (
     Account,
     Employee,

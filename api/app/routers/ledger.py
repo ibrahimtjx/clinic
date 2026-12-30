@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.audit import log_event
 from app.crud import not_found, updater_name
@@ -344,6 +344,59 @@ def _receipt_out(db: Session, r: Receipt) -> ReceiptOut:
     return o
 
 
+def _receipt_list_out(db: Session, rows: list[Receipt]) -> list[ReceiptOut]:
+    """_receipt_out for many receipts in a few queries (it was five queries per receipt)."""
+    if not rows:
+        return []
+    ids = [r.id for r in rows]
+    names = _names(db, {r.received_by for r in rows})
+    patients = {
+        pt.id: pt
+        for pt in db.scalars(select(Patient).where(Patient.id.in_({r.patient_id for r in rows})))
+    }
+    pays: dict[int, list[PaymentOut]] = {}
+    for x in db.scalars(
+        select(ReceiptPayment).where(ReceiptPayment.receipt_id.in_(ids)).order_by(ReceiptPayment.id)
+    ):
+        pays.setdefault(x.receipt_id, []).append(PaymentOut.model_validate(x))
+    allocs: dict[int, list[AllocationOut]] = {}
+    for rid, i, n, a in db.execute(
+        select(
+            ReceiptAllocation.receipt_id,
+            ReceiptAllocation.invoice_id,
+            Invoice.invoice_no,
+            ReceiptAllocation.amount,
+        )
+        .join(Invoice, Invoice.id == ReceiptAllocation.invoice_id)
+        .where(ReceiptAllocation.receipt_id.in_(ids))
+        .order_by(ReceiptAllocation.id)
+    ):
+        allocs.setdefault(rid, []).append(AllocationOut(invoice_id=i, invoice_no=n, amount=a))
+    cn_nos = dict(
+        db.execute(
+            select(CreditNote.id, CreditNote.credit_note_no).where(
+                CreditNote.id.in_({r.credit_note_id for r in rows if r.credit_note_id})
+            )
+        ).all()
+    )
+    out = []
+    for r in rows:
+        o = ReceiptOut.model_validate(r)
+        o.received_by_name = names.get(r.received_by)
+        pt = patients[r.patient_id]
+        o.patient_name_ar, o.patient_name_en, o.patient_file_no = (
+            pt.name_ar,
+            pt.name_en or "",
+            pt.file_no,
+        )
+        o.payments = pays.get(r.id, [])
+        o.allocations = allocs.get(r.id, [])
+        if r.credit_note_id:
+            o.credit_note_no = cn_nos.get(r.credit_note_id)
+        out.append(o)
+    return out
+
+
 def _credit_out(db: Session, cn: CreditNote) -> CreditNoteOut:
     o = CreditNoteOut.model_validate(cn)
     inv = db.get(Invoice, cn.invoice_id)
@@ -454,6 +507,75 @@ def close_payment_order(
 
 
 # ---------------------------------------------------------------- invoices
+def _invoice_list_out(db: Session, rows: list[Invoice]) -> list[InvoiceOut]:
+    """The list view of _invoice_out(full=False) for many invoices in a few queries (it used to
+    take about eight queries per invoice: 1.3 s for the 200 newest)."""
+    if not rows:
+        return []
+    ids = [i.id for i in rows]
+    po_ids = {i.payment_order_id for i in rows if i.payment_order_id}
+    owed = ledger.outstanding(db, ids)
+    names = _names(db, {i.issued_by for i in rows})
+    orders = dict(
+        db.execute(
+            select(PaymentOrder.id, PaymentOrder.order_no).where(PaymentOrder.id.in_(po_ids))
+        ).all()
+    )
+    quotes = dict(
+        db.execute(
+            select(PaymentOrder.id, Quotation.quotation_no)
+            .join(Quotation, PaymentOrder.quotation_id == Quotation.id)
+            .where(PaymentOrder.id.in_(po_ids))
+        ).all()
+    )
+    doctors = dict(
+        db.execute(
+            select(Doctor.id, Doctor.name_ar).where(
+                Doctor.id.in_({i.doctor_id for i in rows if i.doctor_id})
+            )
+        ).all()
+    )
+    corrects = dict(
+        db.execute(
+            select(Invoice.id, Invoice.invoice_no).where(
+                Invoice.id.in_({i.corrects_invoice_id for i in rows if i.corrects_invoice_id})
+            )
+        ).all()
+    )
+    # Correcting one part payment corrects the whole bill (owner, 2026-12-02): by bill.
+    fixed_by: dict[int, list[dict]] = {}
+    original = aliased(Invoice)
+    for po, i, n in db.execute(
+        select(original.payment_order_id, Invoice.id, Invoice.invoice_no)
+        .join(original, Invoice.corrects_invoice_id == original.id)
+        .where(original.payment_order_id.in_(po_ids))
+        .order_by(Invoice.id)
+    ):
+        fixed_by.setdefault(po, []).append({"id": i, "invoice_no": n})
+    credited = dict(
+        db.execute(
+            select(CreditNote.invoice_id, func.sum(CreditNote.total))
+            .where(CreditNote.invoice_id.in_(ids))
+            .group_by(CreditNote.invoice_id)
+        ).all()
+    )
+    out = []
+    for inv in rows:
+        o = InvoiceOut.model_validate(inv)
+        o.outstanding = owed[inv.id]
+        o.issued_by_name = names.get(inv.issued_by)
+        o.order_no = orders.get(inv.payment_order_id)
+        o.quotation_no = quotes.get(inv.payment_order_id)
+        if inv.doctor_id:
+            o.doctor_name_ar = doctors.get(inv.doctor_id)
+        if inv.corrects_invoice_id:
+            o.corrects_invoice_no = corrects.get(inv.corrects_invoice_id)
+        o.corrected_by = list(fixed_by.get(inv.payment_order_id, []))
+        o.credited = credited.get(inv.id, Decimal(0))
+        out.append(o)
+    return out
+
+
 @router.get("/invoices", response_model=list[InvoiceOut])
 def list_invoices(
     db: DbSession,
@@ -484,7 +606,7 @@ def list_invoices(
     if date_to:
         stmt = stmt.where(Invoice.issued_at < date_to)
     rows = list(db.scalars(stmt.order_by(Invoice.issued_at.desc(), Invoice.id.desc()).limit(limit)))
-    out = [_invoice_out(db, i, full=False) for i in rows]
+    out = _invoice_list_out(db, rows)
     return [o for o in out if o.outstanding > 0] if unpaid else out
 
 
@@ -675,7 +797,7 @@ def list_receipts(
         stmt = stmt.where(Receipt.patient_id == patient_id)
     if kind:
         stmt = stmt.where(Receipt.kind == kind)
-    return [_receipt_out(db, r) for r in db.scalars(stmt.order_by(Receipt.id.desc()).limit(limit))]
+    return _receipt_list_out(db, list(db.scalars(stmt.order_by(Receipt.id.desc()).limit(limit))))
 
 
 @router.get("/receipts/{rid}", response_model=ReceiptOut)
@@ -716,16 +838,21 @@ def patient_account(pid: int, db: DbSession, p: Principal = Depends(require())) 
     db.refresh(pt)
     ids = list(db.scalars(select(Invoice.id).where(Invoice.patient_id == pid)))
     owed = {i for i, o in ledger.outstanding(db, ids).items() if o > 0}
-    unpaid = [
-        _invoice_out(db, i, full=False)
-        for i in db.scalars(select(Invoice).where(Invoice.id.in_(owed)).order_by(Invoice.issued_at))
-    ]
-    receipts = [
-        _receipt_out(db, r)
-        for r in db.scalars(
-            select(Receipt).where(Receipt.patient_id == pid).order_by(Receipt.id.desc()).limit(30)
-        )
-    ]
+    unpaid = _invoice_list_out(
+        db,
+        list(db.scalars(select(Invoice).where(Invoice.id.in_(owed)).order_by(Invoice.issued_at))),
+    )
+    receipts = _receipt_list_out(
+        db,
+        list(
+            db.scalars(
+                select(Receipt)
+                .where(Receipt.patient_id == pid)
+                .order_by(Receipt.id.desc())
+                .limit(30)
+            )
+        ),
+    )
     doctors = dict(db.execute(select(Doctor.id, Doctor.name_ar)).all())
     unpaid_orders = [
         UnpaidOrder(
