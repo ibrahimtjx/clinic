@@ -69,7 +69,7 @@ docker info >/dev/null 2>&1 || die "Docker is not running. Open Docker Desktop, 
 info "Docker $(docker version --format '{{.Server.Version}}')"
 
 # ---- 2. This version of the system
-say "Copying this version to $APP…"
+say "Copying this version to ${APP}…"
 rm -rf "$APP.new"
 mkdir -p "$APP.new"
 for p in docker-compose.yml api web ops proxy; do cp -R "$SRC/$p" "$APP.new/"; done
@@ -121,7 +121,7 @@ if [ "$NEW_DB" = 1 ] && [ "$FIRST" = 0 ]; then
   fi
   stamp="old-$(date +%Y%m%d-%H%M%S)"
   old="$HOME_DIR/$stamp"; mkdir -p "$old"
-  say "Setting the current data aside in $old…"
+  say "Setting the current data aside in ${old}…"
   compose up -d --wait db
   compose exec -T db pg_dumpall -U "$POSTGRES_USER" | gzip > "$old/database.sql.gz"
   docker run --rm -v clinic_patient_files:/f:ro -v "$old":/o alpine tar czf /o/patient-files.tgz -C /f .
