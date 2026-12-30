@@ -24,7 +24,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconAlertCircle, IconCheck, IconCopy, IconPencil, IconPlus, IconStethoscope, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePrefs } from '../app/preferences';
@@ -38,6 +38,7 @@ import { api, ApiError } from '../lib/api';
 import { errorMessage } from '../lib/errors';
 import { nameOf, useClinics, useDepartments, useDoctors, useServices } from '../master/queries';
 import type { ColorName, CommissionRule, Doctor, ScheduleItem } from '../master/types';
+import { useOnChange } from '../lib/useOnChange';
 
 type Form = Omit<Doctor, 'id' | 'sort_order' | 'version' | 'updated_at' | 'deleted_at' | 'commission_rules'> & {
   commission_rules: CommissionRule[];
@@ -196,11 +197,11 @@ function DoctorDrawer({ item, onClose }: { item: Doctor | 'new' | null; onClose:
   const [busy, setBusy] = useState(false);
   const [confirmOpen, confirm] = useDisclosure(false);
 
-  useEffect(() => {
+  useOnChange(initial, () => {
     setForm(initial);
     setVersion(item && item !== 'new' ? item.version : 0);
     setError(null);
-  }, [initial, item]);
+  });
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);

@@ -19,7 +19,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconAlertCircle, IconCheck, IconInfoCircle, IconPencil, IconPlus, IconSearch, IconStethoscope } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePrefs } from '../app/preferences';
@@ -32,6 +32,7 @@ import { errorMessage } from '../lib/errors';
 import { formatMoney } from '../lib/format';
 import { nameOf, useDepartments, useServices } from '../master/queries';
 import type { Service } from '../master/types';
+import { useOnChange } from '../lib/useOnChange';
 
 type Form = Pick<
   Service,
@@ -181,11 +182,11 @@ function ServiceDrawer({ item, onClose }: { item: Service | 'new' | null; onClos
   const [busy, setBusy] = useState(false);
   const [confirmOpen, confirm] = useDisclosure(false);
 
-  useEffect(() => {
+  useOnChange(initial, () => {
     setForm(initial);
     setVersion(item && item !== 'new' ? item.version : 0);
     setError(null);
-  }, [initial, item]);
+  });
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);

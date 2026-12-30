@@ -33,7 +33,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePrefs } from '../app/preferences';
@@ -47,6 +47,7 @@ import { errorMessage } from '../lib/errors';
 import { formatDateTime } from '../lib/format';
 import { nameOf, useDepartments } from '../master/queries';
 import { keys, useRoles, useUserAction, useUsers } from './queries';
+import { useOnChange } from '../lib/useOnChange';
 
 export function UsersTab() {
   const { t } = useTranslation();
@@ -220,12 +221,11 @@ function UserDrawer({ user, roles, onClose }: { user: User | 'new' | null; roles
   const [busy, setBusy] = useState(false);
   const [confirmClose, confirm] = useDisclosure(false);
 
-  useEffect(() => {
+  useOnChange(user, () => {
     setForm(initial);
     setVersion(existing?.version ?? 0);
     setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  });
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -348,7 +348,7 @@ function ResetPasswordModal({ user, onClose }: { user: User | null; onClose: () 
   const { lang } = usePrefs();
   const action = useUserAction();
   const [password, setPassword] = useState('');
-  useEffect(() => setPassword(''), [user]);
+  useOnChange(user, () => setPassword(''));
   if (!user) return null;
   return (
     <Modal opened onClose={onClose} title={t('users.resetPasswordFor', { name: displayName(user, lang) })} size="sm">

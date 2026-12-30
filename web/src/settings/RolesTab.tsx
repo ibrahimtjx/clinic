@@ -13,6 +13,7 @@ import { errorMessage } from '../lib/errors';
 import { useUnsavedGuard } from '../lib/useUnsavedGuard';
 import { keys, usePermissions, useRoles } from './queries';
 import classes from './RolesTab.module.css';
+import { useOnChange } from '../lib/useOnChange';
 
 type Draft = Record<number, Set<string>>;
 
@@ -170,10 +171,10 @@ function NewRoleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
   const qc = useQueryClient();
   const [form, setForm] = useState({ key: '', name_ar: '', name_en: '' });
   const [error, setError] = useState<unknown>(null);
-  useEffect(() => {
+  useOnChange(opened, () => {
     setForm({ key: '', name_ar: '', name_en: '' });
     setError(null);
-  }, [opened]);
+  });
 
   async function submit(e: FormEvent) {
     e.preventDefault();

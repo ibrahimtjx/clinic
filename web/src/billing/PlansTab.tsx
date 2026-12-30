@@ -23,7 +23,7 @@ import { notifications } from '@mantine/notifications';
 import { IconCheck, IconClipboardList, IconFileInvoice, IconPlus, IconSend, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -38,6 +38,7 @@ import { formatDate, formatMoney } from '../lib/format';
 import { nameOf, useDepartments, useDoctors, useServices } from '../master/queries';
 import type { Patient } from '../patients/types';
 import type { Plan } from './types';
+import { useOnChange } from '../lib/useOnChange';
 
 const PLAN_COLOR: Record<Plan['status'], string> = { draft: 'neutral', proposed: 'blue', accepted: 'green', in_progress: 'cyan', completed: 'teal', cancelled: 'red' };
 
@@ -138,11 +139,10 @@ function PlanDrawer({ patient, plan, onClose, onSaved }: { patient: Patient; pla
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [gen, setGen] = useState(false);
-  useEffect(() => {
+  useOnChange(plan === null ? 'closed' : plan === 'new' ? 'new' : `${plan.id}:${plan.version}`, () => {
     setForm(toForm(existing, myDoctor?.id ?? patient.default_doctor_id));
     setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan && plan !== 'new' ? plan.id : plan, plan && plan !== 'new' ? plan.version : 0]);
+  });
 
   const editable = can('plan.edit') && (!existing || !['completed', 'cancelled'].includes(existing.status));
   const priceLocked = !!existing && ['accepted', 'in_progress'].includes(existing.status);

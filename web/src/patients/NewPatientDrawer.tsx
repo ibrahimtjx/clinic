@@ -3,7 +3,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
 import { IconCheck } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -14,6 +14,7 @@ import { api, ApiError } from '../lib/api';
 import { errorMessage } from '../lib/errors';
 import { DuplicateAlert, EMPTY_PATIENT, PatientFields, toBody, useDuplicates, validate, type PatientFormValues } from './PatientForm';
 import type { Patient } from './types';
+import { useOnChange } from '../lib/useOnChange';
 
 /** Register a patient (SPEC 5.3). Warns about a duplicate ID or mobile; the user can still continue. */
 export function NewPatientDrawer({ opened, onClose, onCreated }: { opened: boolean; onClose: () => void; onCreated?: (p: Patient) => void }) {
@@ -29,14 +30,14 @@ export function NewPatientDrawer({ opened, onClose, onCreated }: { opened: boole
   const [confirmOpen, confirm] = useDisclosure(false);
   const dups = useDuplicates(form.national_id, form.mobile);
 
-  useEffect(() => {
+  useOnChange(opened, () => {
     if (opened) {
       setForm(EMPTY_PATIENT);
       setErrors({});
       setError(null);
       setMore(false);
     }
-  }, [opened]);
+  });
 
   const dirty = JSON.stringify(form) !== JSON.stringify(EMPTY_PATIENT);
 
