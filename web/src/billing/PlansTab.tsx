@@ -210,9 +210,9 @@ function PlanDrawer({ patient, plan, onClose, onSaved }: { patient: Patient; pla
           </Group>
         )}
         <SimpleGrid cols={{ base: 1, sm: 3 }}>
-          <TextInput label={t('plans.title')} value={form.title} onChange={(e) => setForm({ ...form, title: e.currentTarget.value })} required disabled={!editable} data-testid="plan-title" />
-          <Select label={t('appointments.doctor')} data={(doctors.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={form.doctor_id ? String(form.doctor_id) : null} onChange={(v) => setForm({ ...form, doctor_id: v ? Number(v) : null })} disabled={!editable || (!!myDoctor && !can('appointment.view_all'))} required />
-          <Select label={t('services.department')} data={(departments.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={form.department_id ? String(form.department_id) : null} onChange={(v) => setForm({ ...form, department_id: v ? Number(v) : null })} disabled={!editable} clearable />
+          <TextInput label={t('plans.title')} value={form.title} onChange={(e) => setForm((form) => ({ ...form, title: e.currentTarget.value }))} required disabled={!editable} data-testid="plan-title" />
+          <Select label={t('appointments.doctor')} data={(doctors.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={form.doctor_id ? String(form.doctor_id) : null} onChange={(v) => setForm((form) => ({ ...form, doctor_id: v ? Number(v) : null }))} disabled={!editable || (!!myDoctor && !can('appointment.view_all'))} required />
+          <Select label={t('services.department')} data={(departments.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={form.department_id ? String(form.department_id) : null} onChange={(v) => setForm((form) => ({ ...form, department_id: v ? Number(v) : null }))} disabled={!editable} clearable />
         </SimpleGrid>
 
         <Divider label={t('plans.options')} labelPosition="left" />
@@ -221,8 +221,8 @@ function PlanDrawer({ patient, plan, onClose, onSaved }: { patient: Patient; pla
         </Text>
         {form.options.map((o, i) => (
           <Group key={i} align="flex-end" wrap="nowrap" gap="xs">
-            <TextInput flex={1} label={i === 0 ? t('plans.optionTitle') : undefined} value={o.title} onChange={(e) => setForm({ ...form, options: form.options.map((x, j) => (j === i ? { ...x, title: e.currentTarget.value } : x)) })} disabled={!editable || priceLocked} />
-            <MoneyInput w={150} label={i === 0 ? t('billing.price') : undefined} value={o.price} onChange={(v) => setForm({ ...form, options: form.options.map((x, j) => (j === i ? { ...x, price: v } : x)) })} disabled={!editable || priceLocked} />
+            <TextInput flex={1} label={i === 0 ? t('plans.optionTitle') : undefined} value={o.title} onChange={(e) => setForm((form) => ({ ...form, options: form.options.map((x, j) => (j === i ? { ...x, title: e.currentTarget.value } : x)) }))} disabled={!editable || priceLocked} />
+            <MoneyInput w={150} label={i === 0 ? t('billing.price') : undefined} value={o.price} onChange={(v) => setForm((form) => ({ ...form, options: form.options.map((x, j) => (j === i ? { ...x, price: v } : x)) }))} disabled={!editable || priceLocked} />
             {existing && ['draft', 'proposed'].includes(existing.status) && can('plan.edit') && (
               <Button size="xs" color="green" variant="light" onClick={() => accept(existing.options[i]?.id)} disabled={!existing.options[i]} data-testid={`accept-option-${i}`}>
                 {t('plans.acceptOption')}
@@ -230,21 +230,21 @@ function PlanDrawer({ patient, plan, onClose, onSaved }: { patient: Patient; pla
             )}
             {existing?.accepted_option_id && existing.options[i]?.id === existing.accepted_option_id && <Badge color="green">{t('plans.chosen')}</Badge>}
             {editable && !priceLocked && (
-              <ActionIcon variant="subtle" color="red" mb={4} onClick={() => setForm({ ...form, options: form.options.filter((_, j) => j !== i) })} aria-label={t('common.delete')}>
+              <ActionIcon variant="subtle" color="red" mb={4} onClick={() => setForm((form) => ({ ...form, options: form.options.filter((_, j) => j !== i) }))} aria-label={t('common.delete')}>
                 <IconTrash size={14} />
               </ActionIcon>
             )}
           </Group>
         ))}
         {editable && !priceLocked && (
-          <Button size="xs" variant="subtle" w="fit-content" leftSection={<IconPlus size={14} />} onClick={() => setForm({ ...form, options: [...form.options, { title: '', price: '0.00', description: '' }] })} data-testid="add-option">
+          <Button size="xs" variant="subtle" w="fit-content" leftSection={<IconPlus size={14} />} onClick={() => setForm((form) => ({ ...form, options: [...form.options, { title: '', price: '0.00', description: '' }] }))} data-testid="add-option">
             {t('plans.addOption')}
           </Button>
         )}
         {form.options.length === 0 && (
           <SimpleGrid cols={2}>
-            <MoneyInput label={t('plans.totalPrice')} value={form.total_price} onChange={(v) => setForm({ ...form, total_price: v })} disabled={!editable || priceLocked} data-testid="plan-price" />
-            <MoneyInput label={t('billing.discount')} value={form.discount} onChange={(v) => setForm({ ...form, discount: v })} disabled={!editable || priceLocked} />
+            <MoneyInput label={t('plans.totalPrice')} value={form.total_price} onChange={(v) => setForm((form) => ({ ...form, total_price: v }))} disabled={!editable || priceLocked} data-testid="plan-price" />
+            <MoneyInput label={t('billing.discount')} value={form.discount} onChange={(v) => setForm((form) => ({ ...form, discount: v }))} disabled={!editable || priceLocked} />
           </SimpleGrid>
         )}
 
@@ -254,25 +254,25 @@ function PlanDrawer({ patient, plan, onClose, onSaved }: { patient: Patient; pla
             <Text w={20} size="sm" mb={8}>
               {i + 1}
             </Text>
-            <TextInput flex={1} label={i === 0 ? t('plans.sessionDesc') : undefined} value={s.description} onChange={(e) => setForm({ ...form, sessions: form.sessions.map((x, j) => (j === i ? { ...x, description: e.currentTarget.value } : x)) })} disabled={!editable} />
-            <Select w={190} label={i === 0 ? t('appointments.service') : undefined} data={(services.data ?? []).map((x) => ({ value: String(x.id), label: `${x.code} · ${nameOf(x, lang)}` }))} value={s.service_id ? String(s.service_id) : null} onChange={(v) => setForm({ ...form, sessions: form.sessions.map((x, j) => (j === i ? { ...x, service_id: v ? Number(v) : null } : x)) })} disabled={!editable} clearable searchable />
-            <TextInput w={80} label={i === 0 ? t('dental.teeth') : undefined} value={s.teeth} onChange={(e) => setForm({ ...form, sessions: form.sessions.map((x, j) => (j === i ? { ...x, teeth: e.currentTarget.value } : x)) })} disabled={!editable} dir="ltr" />
+            <TextInput flex={1} label={i === 0 ? t('plans.sessionDesc') : undefined} value={s.description} onChange={(e) => setForm((form) => ({ ...form, sessions: form.sessions.map((x, j) => (j === i ? { ...x, description: e.currentTarget.value } : x)) }))} disabled={!editable} />
+            <Select w={190} label={i === 0 ? t('appointments.service') : undefined} data={(services.data ?? []).map((x) => ({ value: String(x.id), label: `${x.code} · ${nameOf(x, lang)}` }))} value={s.service_id ? String(s.service_id) : null} onChange={(v) => setForm((form) => ({ ...form, sessions: form.sessions.map((x, j) => (j === i ? { ...x, service_id: v ? Number(v) : null } : x)) }))} disabled={!editable} clearable searchable />
+            <TextInput w={80} label={i === 0 ? t('dental.teeth') : undefined} value={s.teeth} onChange={(e) => setForm((form) => ({ ...form, sessions: form.sessions.map((x, j) => (j === i ? { ...x, teeth: e.currentTarget.value } : x)) }))} disabled={!editable} dir="ltr" />
             <Badge mb={6} color={s.status === 'done' ? 'green' : s.status === 'booked' ? 'blue' : 'neutral'}>
               {t(`plans.sessionStatus.${s.status}`)}
             </Badge>
             {editable && (
-              <ActionIcon variant="subtle" color="red" mb={4} onClick={() => setForm({ ...form, sessions: form.sessions.filter((_, j) => j !== i) })} aria-label={t('common.delete')}>
+              <ActionIcon variant="subtle" color="red" mb={4} onClick={() => setForm((form) => ({ ...form, sessions: form.sessions.filter((_, j) => j !== i) }))} aria-label={t('common.delete')}>
                 <IconTrash size={14} />
               </ActionIcon>
             )}
           </Group>
         ))}
         {editable && (
-          <Button size="xs" variant="subtle" w="fit-content" leftSection={<IconPlus size={14} />} onClick={() => setForm({ ...form, sessions: [...form.sessions, { description: '', service_id: null, teeth: '', price_share: '0.00', status: 'planned' }] })} data-testid="add-session">
+          <Button size="xs" variant="subtle" w="fit-content" leftSection={<IconPlus size={14} />} onClick={() => setForm((form) => ({ ...form, sessions: [...form.sessions, { description: '', service_id: null, teeth: '', price_share: '0.00', status: 'planned' }] }))} data-testid="add-session">
             {t('plans.addSession')}
           </Button>
         )}
-        <Textarea label={t('sample.note')} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.currentTarget.value })} disabled={!editable} autosize minRows={1} />
+        <Textarea label={t('sample.note')} value={form.notes} onChange={(e) => setForm((form) => ({ ...form, notes: e.currentTarget.value }))} disabled={!editable} autosize minRows={1} />
 
         {editable && (
           <Group justify="flex-end">

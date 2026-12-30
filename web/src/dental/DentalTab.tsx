@@ -229,10 +229,10 @@ export function DentalTab({ patient }: { patient: Patient }) {
               </Group>
             </Group>
             <Stack gap={6} mb="xs">
-              <TextInput size="xs" leftSection={<IconSearch size={12} />} placeholder={t('common.search')} value={filters.q ?? ''} onChange={(e) => setFilters({ ...filters, q: e.currentTarget.value || undefined })} />
+              <TextInput size="xs" leftSection={<IconSearch size={12} />} placeholder={t('common.search')} value={filters.q ?? ''} onChange={(e) => setFilters((filters) => ({ ...filters, q: e.currentTarget.value || undefined }))} />
               <Group grow gap={6}>
-                <Select size="xs" placeholder={t('services.department')} data={(departments.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={filters.department_id ? String(filters.department_id) : null} onChange={(v) => setFilters({ ...filters, department_id: v ? Number(v) : undefined })} clearable />
-                <TextInput size="xs" placeholder={t('dental.tooth')} value={filters.tooth ? String(filters.tooth) : ''} onChange={(e) => setFilters({ ...filters, tooth: Number(e.currentTarget.value) || undefined })} dir="ltr" />
+                <Select size="xs" placeholder={t('services.department')} data={(departments.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={filters.department_id ? String(filters.department_id) : null} onChange={(v) => setFilters((filters) => ({ ...filters, department_id: v ? Number(v) : undefined }))} clearable />
+                <TextInput size="xs" placeholder={t('dental.tooth')} value={filters.tooth ? String(filters.tooth) : ''} onChange={(e) => setFilters((filters) => ({ ...filters, tooth: Number(e.currentTarget.value) || undefined }))} dir="ltr" />
               </Group>
             </Stack>
             <ScrollArea.Autosize mah={520}>
@@ -308,7 +308,7 @@ export function DentalTab({ patient }: { patient: Patient }) {
                       label={t('appointments.doctor')}
                       data={(doctors.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))}
                       value={form.doctor_id ? String(form.doctor_id) : null}
-                      onChange={(v) => setForm({ ...form, doctor_id: v ? Number(v) : null })}
+                      onChange={(v) => setForm((form) => ({ ...form, doctor_id: v ? Number(v) : null }))}
                       disabled={readOnly || !!current || !!myDoctor}
                       required
                     />
@@ -318,13 +318,13 @@ export function DentalTab({ patient }: { patient: Patient }) {
                       label={t('services.department')}
                       data={(departments.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))}
                       value={form.department_id ? String(form.department_id) : null}
-                      onChange={(v) => setForm({ ...form, department_id: v ? Number(v) : null })}
+                      onChange={(v) => setForm((form) => ({ ...form, department_id: v ? Number(v) : null }))}
                       disabled={readOnly}
                       clearable
                     />
                   </Grid.Col>
                   <Grid.Col span={{ base: 12, sm: 4 }}>
-                    <TextInput label={t('dental.icd10')} value={form.icd10} onChange={(e) => setForm({ ...form, icd10: e.currentTarget.value.toUpperCase() })} disabled={readOnly} dir="ltr" placeholder="K02.1" />
+                    <TextInput label={t('dental.icd10')} value={form.icd10} onChange={(e) => setForm((form) => ({ ...form, icd10: e.currentTarget.value.toUpperCase() }))} disabled={readOnly} dir="ltr" placeholder="K02.1" />
                   </Grid.Col>
                 </Grid>
                 <Text size="sm">
@@ -343,9 +343,9 @@ export function DentalTab({ patient }: { patient: Patient }) {
                 </Text>
                 {TEXT_FIELDS.map((f) =>
                   PHRASE_KEYS[f] && !readOnly ? (
-                    <PhraseTextarea key={f} fieldKey={PHRASE_KEYS[f]} label={t(`dental.fields.${f}`)} value={form[f]} onChange={(v) => setForm({ ...form, [f]: v })} minRows={f === 'next_visit' ? 1 : 2} name={f} />
+                    <PhraseTextarea key={f} fieldKey={PHRASE_KEYS[f]} label={t(`dental.fields.${f}`)} value={form[f]} onChange={(v) => setForm((form) => ({ ...form, [f]: v }))} minRows={f === 'next_visit' ? 1 : 2} name={f} />
                   ) : (
-                    <Textarea key={f} label={t(`dental.fields.${f}`)} value={form[f]} onChange={(e) => setForm({ ...form, [f]: e.currentTarget.value })} autosize minRows={1} readOnly={readOnly} name={f} />
+                    <Textarea key={f} label={t(`dental.fields.${f}`)} value={form[f]} onChange={(e) => setForm((form) => ({ ...form, [f]: e.currentTarget.value }))} autosize minRows={1} readOnly={readOnly} name={f} />
                   ),
                 )}
                 {can('appointment.create') && (

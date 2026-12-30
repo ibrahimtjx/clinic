@@ -62,17 +62,17 @@ export function AuditTab() {
     <Stack>
       <Card>
         <SimpleGrid cols={{ base: 1, sm: 2, md: 4 }}>
-          <Select label={t('audit.table')} data={TABLES.map((v) => ({ value: v, label: t(`audit.tables.${v}`, { defaultValue: v }) }))} value={filters.table_name ?? null} onChange={(v) => setFilters({ ...filters, table_name: v ?? undefined })} clearable />
-          <Select label={t('audit.action')} data={ACTIONS.map((v) => ({ value: v, label: t(`audit.actions.${v}`, { defaultValue: v }) }))} value={filters.action ?? null} onChange={(v) => setFilters({ ...filters, action: v ?? undefined })} clearable />
+          <Select label={t('audit.table')} data={TABLES.map((v) => ({ value: v, label: t(`audit.tables.${v}`, { defaultValue: v }) }))} value={filters.table_name ?? null} onChange={(v) => setFilters((filters) => ({ ...filters, table_name: v ?? undefined }))} clearable />
+          <Select label={t('audit.action')} data={ACTIONS.map((v) => ({ value: v, label: t(`audit.actions.${v}`, { defaultValue: v }) }))} value={filters.action ?? null} onChange={(v) => setFilters((filters) => ({ ...filters, action: v ?? undefined }))} clearable />
           <Select
             label={t('audit.user')}
             data={(users.data ?? []).map((u) => ({ value: String(u.id), label: displayName(u, lang) }))}
             value={filters.user_id ? String(filters.user_id) : null}
-            onChange={(v) => setFilters({ ...filters, user_id: v ? Number(v) : undefined })}
+            onChange={(v) => setFilters((filters) => ({ ...filters, user_id: v ? Number(v) : undefined }))}
             clearable
             searchable
           />
-          <TextInput label={t('audit.recordId')} value={filters.record_id ?? ''} onChange={(e) => setFilters({ ...filters, record_id: e.currentTarget.value || undefined })} dir="ltr" />
+          <TextInput label={t('audit.recordId')} value={filters.record_id ?? ''} onChange={(e) => setFilters((filters) => ({ ...filters, record_id: e.currentTarget.value || undefined }))} dir="ltr" />
         </SimpleGrid>
       </Card>
       <Card padding={0}>

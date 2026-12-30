@@ -195,9 +195,9 @@ function NewRoleModal({ opened, onClose }: { opened: boolean; onClose: () => voi
               {errorMessage(t, error, lang)}
             </Alert>
           )}
-          <TextInput label={t('roles.key')} description={t('roles.keyHint')} value={form.key} onChange={(e) => setForm({ ...form, key: e.currentTarget.value.toLowerCase() })} dir="ltr" required pattern="[a-z][a-z0-9_]*" />
-          <TextInput label={t('users.nameAr')} value={form.name_ar} onChange={(e) => setForm({ ...form, name_ar: e.currentTarget.value })} required />
-          <TextInput label={t('users.nameEn')} value={form.name_en} onChange={(e) => setForm({ ...form, name_en: e.currentTarget.value })} dir="ltr" required />
+          <TextInput label={t('roles.key')} description={t('roles.keyHint')} value={form.key} onChange={(e) => setForm((form) => ({ ...form, key: e.currentTarget.value.toLowerCase() }))} dir="ltr" required pattern="[a-z][a-z0-9_]*" />
+          <TextInput label={t('users.nameAr')} value={form.name_ar} onChange={(e) => setForm((form) => ({ ...form, name_ar: e.currentTarget.value }))} required />
+          <TextInput label={t('users.nameEn')} value={form.name_en} onChange={(e) => setForm((form) => ({ ...form, name_en: e.currentTarget.value }))} dir="ltr" required />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               {t('common.cancel')}
