@@ -1,0 +1,22 @@
+#!/bin/bash
+# Everyday commands for the clinic server on this Mac. Run in Terminal: ~/ClinicServer/clinic <command>
+#   status            is everything running?
+#   stop | start      stop the clinic system / start it again
+#   logs [service]    recent messages (api, web, db, proxy, ops)
+#   reset-password U  a temporary password for user U (forgotten password)
+#   ca                the clinic certificate's fingerprint (compare on each PC when trusting it)
+set -euo pipefail
+HOME_DIR="${CLINIC_HOME:-$HOME/ClinicServer}"
+compose() { docker compose --project-directory "$HOME_DIR/app" --env-file "$HOME_DIR/.env" -f "$HOME_DIR/app/docker-compose.yml" "$@"; }
+docker info >/dev/null 2>&1 || { echo "Docker Desktop is not running: open it first (Applications → Docker)."; exit 1; }
+case "${1:-status}" in
+  status) compose ps --format 'table {{.Service}}\t{{.Status}}' ;;
+  stop) compose stop ;;
+  start) compose up -d --wait && echo "Running." ;;
+  logs) compose logs --tail 200 ${2:+"$2"} ;;
+  reset-password)
+    [ -n "${2:-}" ] || { echo "Usage: clinic reset-password USERNAME"; exit 2; }
+    compose exec api python -m app.cli reset-password --username "$2" ;;
+  ca) compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt | openssl x509 -noout -fingerprint -sha256 ;;
+  *) sed -n 2,8p "$0"; exit 2 ;;
+esac
