@@ -741,7 +741,9 @@
     "vat_number": "VAT number",
     "cr_number": "CR number",
     "vatHint": "15 digits",
-    "crHint": "10 digits"
+    "crHint": "10 digits",
+    "vatInvalid": "The VAT number has 15 digits and starts and ends with 3.",
+    "crInvalid": "The CR number has 10 digits."
   },
   "numbering": {
     "hint": "Numbers are issued in order with no gaps and never reused. A prefix change applies to new documents only.",
@@ -1770,5 +1772,21 @@
       "gosi_non_saudi_employer": "Non-Saudi: clinic %",
       "gosi_wage_cap": "Wage cap"
     }
+  },
+  "setup": {
+    "title": "Before you start",
+    "progress": "{{done}} of {{total}}",
+    "clinic": "Enter the clinic's name and phone",
+    "clinicHint": "It prints on invoices and reports. The name is still “Vertica” (the system's name).",
+    "vat": "Enter the VAT number",
+    "vatHint": "15 digits, starting and ending with 3, as on the VAT registration certificate. Needed on tax invoices.",
+    "doctors": "Add the doctors",
+    "doctorsHint": "To book appointments and write quotations.",
+    "services": "Add the services and their prices",
+    "servicesHint": "The procedures the clinic offers, with prices.",
+    "users": "Create the staff accounts",
+    "usersHint": "One account per person (reception, doctors, accountant...). Don't share the admin account.",
+    "backup": "Check the backups",
+    "backupHint": "The first backup has not finished yet. It runs by itself within minutes of installing; if not, see System health. Print the backup key and keep it safe."
   }
 }

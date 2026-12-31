@@ -5,6 +5,7 @@ import { useConnection } from '../app/connection';
 import { usePrefs } from '../app/preferences';
 import { displayName, useAuth } from '../auth/AuthProvider';
 import { formatDateTime } from '../lib/format';
+import { SetupChecklist } from './SetupChecklist';
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export function HomePage() {
           {t('home.hint')}
         </Text>
       </div>
+      <SetupChecklist />
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
         <Card>
           <Text size="sm" c="dimmed">

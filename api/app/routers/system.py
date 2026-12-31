@@ -145,3 +145,54 @@ def system_warnings(db: DbSession, p: Principal = Depends(require())) -> dict:
     if not p.can("settings.manage"):
         return {"warnings": []}
     return {"warnings": [w for w in health(db)["warnings"] if w["severity"] == "danger"]}
+
+
+@router.get("/setup")
+def setup_checklist(db: DbSession, p: Principal = Depends(require())) -> dict:
+    """The admin's first-day checklist on the home page (1.0): what is still missing before the
+    clinic uses the system for real. Empty for everyone else."""
+    from app.models import Doctor, Service, User
+    from app.services.settings import ClinicInfo, get_clinic_info
+
+    if not p.can("settings.manage"):
+        return {"items": []}
+    info = get_clinic_info(db)
+    default = ClinicInfo()
+    vat = info.vat_number
+    users = db.scalar(
+        select(func.count()).select_from(User).where(User.deleted_at.is_(None), User.is_active)
+    )
+    items = [
+        # The product's own name prints on invoices until the clinic's name is entered.
+        ("clinic", info.name_ar != default.name_ar and bool(info.phone), "/settings/clinic-info"),
+        # A Saudi VAT number has 15 digits and starts and ends with 3 (ZATCA).
+        ("vat", len(vat) == 15 and vat[0] == "3" and vat[-1] == "3", "/settings/clinic-info"),
+        (
+            "doctors",
+            bool(db.scalar(select(func.count()).select_from(Doctor).where(Doctor.is_active))),
+            "/settings/doctors",
+        ),
+        (
+            "services",
+            bool(
+                db.scalar(
+                    select(func.count())
+                    .select_from(Service)
+                    .where(Service.is_active, Service.sale_price > 0)
+                )
+            ),
+            "/settings/services",
+        ),
+        ("users", (users or 0) > 1, "/settings/users"),
+        (
+            "backup",
+            db.scalar(
+                select(func.count())
+                .select_from(SystemStatus)
+                .where(SystemStatus.last_dump_at.is_not(None))
+            )
+            > 0,
+            "/settings/system-health",
+        ),
+    ]
+    return {"items": [{"key": k, "done": bool(d), "link": link} for k, d, link in items]}

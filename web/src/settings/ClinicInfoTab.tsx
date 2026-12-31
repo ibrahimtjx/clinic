@@ -11,6 +11,7 @@ import { errorMessage } from '../lib/errors';
 import { useUnsavedGuard } from '../lib/useUnsavedGuard';
 import { useClinicInfo } from '../master/queries';
 import type { ClinicInfo } from '../master/types';
+import { onlyDigits } from '../lib/digits';
 
 /** Clinic details for the header, letterhead and invoices (SPEC 12). Logo upload comes with printing. */
 export function ClinicInfoTab() {
@@ -44,8 +45,18 @@ export function ClinicInfoTab() {
   const guard = useUnsavedGuard(dirty, save);
   if (!form) return <Skeleton height={360} radius="md" />;
   const f = (k: keyof ClinicInfo, ltr = false, extra: object = {}) => (
-    <TextInput label={t(`clinicInfo.${k}`)} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.currentTarget.value })} dir={ltr ? 'ltr' : undefined} {...extra} />
+    <TextInput
+      label={t(`clinicInfo.${k}`)}
+      value={form[k]}
+      // Numbers typed on an Arabic keyboard (١٢٣) are kept as 0-9: the server accepts only those.
+      onChange={(e) => setForm({ ...form, [k]: k === 'vat_number' || k === 'cr_number' ? onlyDigits(e.currentTarget.value) : e.currentTarget.value })}
+      dir={ltr ? 'ltr' : undefined}
+      {...extra}
+    />
   );
+  const vat = form.vat_number;
+  const vatError = vat && (vat.length !== 15 || vat[0] !== '3' || vat[14] !== '3') ? t('clinicInfo.vatInvalid') : undefined;
+  const crError = form.cr_number && form.cr_number.length !== 10 ? t('clinicInfo.crInvalid') : undefined;
 
   return (
     <Card maw={760}>
@@ -75,11 +86,11 @@ export function ClinicInfoTab() {
           <SimpleGrid cols={{ base: 1, sm: 2 }}>
             {f('phone', true)}
             {f('email', true, { type: 'email' })}
-            {f('vat_number', true, { description: t('clinicInfo.vatHint'), maxLength: 15, inputMode: 'numeric' })}
-            {f('cr_number', true, { description: t('clinicInfo.crHint'), maxLength: 10, inputMode: 'numeric' })}
+            {f('vat_number', true, { description: t('clinicInfo.vatHint'), maxLength: 15, inputMode: 'numeric', error: vatError })}
+            {f('cr_number', true, { description: t('clinicInfo.crHint'), maxLength: 10, inputMode: 'numeric', error: crError })}
           </SimpleGrid>
           <Group justify="flex-end">
-            <Button type="submit" loading={busy} disabled={!dirty}>
+            <Button type="submit" loading={busy} disabled={!dirty || !!vatError || !!crError}>
               {t('common.save')}
             </Button>
           </Group>
