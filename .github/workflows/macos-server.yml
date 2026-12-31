@@ -14,6 +14,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Works with the Mac's bash 3.2
+        # macOS ships bash 3.2. With a UTF-8 locale it reads a non-ASCII character right after
+        # $NAME as part of the name ("APP?: unbound variable"), so write ${NAME} there.
+        run: |
+          if grep -nP '\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]' macos/install.sh macos/clinic; then
+            echo "::error::Write \${NAME} before a non-ASCII character (macOS bash 3.2)"; exit 1
+          fi
+          docker run --rm -v "$PWD/macos:/m:ro" bash:3.2 sh -c 'for f in /m/install.sh /m/clinic; do bash -n "$f" || exit 1; done'
       - name: First install
         env:
           CLINIC_HOME: ${{ runner.temp }}/ClinicServer
@@ -49,6 +57,20 @@ jobs:
             -d '{"username":"admin","password":"New-admin-2026"}' | jq -r .access_token)
           test "$(curl -sfk https://localhost/api/patients -H "authorization: Bearer $token" | jq .total)" = 0
           zcat "$CLINIC_HOME"/old-*/database.sql.gz | grep -q "مريض تجربة"
+      - name: Summary, certificate and helper commands
+        env:
+          CLINIC_HOME: ${{ runner.temp }}/ClinicServer
+        run: |
+          set -e
+          cat "$CLINIC_HOME/README.txt"
+          fp=$("$CLINIC_HOME/clinic" ca | cut -d= -f2)
+          grep -q "$fp" "$CLINIC_HOME/README.txt"
+          grep -q '^EXTRA_HOSTS="localhost' "$CLINIC_HOME/.env"
+          "$CLINIC_HOME/clinic" addresses
+          # The certificate also covers localhost (and this machine's IP addresses).
+          curl -sf --cacert "$CLINIC_HOME/clinic-ca.crt" https://localhost/api/health
+          ip=$(hostname -I | awk '{print $1}')
+          if grep -q "$ip" "$CLINIC_HOME/.env"; then curl -sf --cacert "$CLINIC_HOME/clinic-ca.crt" "https://$ip/api/health"; fi
       - name: Logs
         if: failure()
         run: docker compose --project-directory "${{ runner.temp }}/ClinicServer/app" --env-file "${{ runner.temp }}/ClinicServer/.env" logs --tail 100

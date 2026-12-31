@@ -167,6 +167,9 @@ function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClo
   const { lang } = usePrefs();
   const refresh = useRefresh();
   const doctors = useDoctors({ includeInactive: true });
+  // A doctor has one employee record: offer only doctors without one (and this record's own).
+  const employees = useQuery({ queryKey: ['payroll', 'employees'], queryFn: () => api<Employee[]>('/payroll/employees') });
+  const taken = new Set((employees.data ?? []).filter((e) => e.id !== employee?.id && e.doctor_id).map((e) => e.doctor_id));
   const [f, setF] = useState({
     name_ar: employee?.name_ar ?? '',
     name_en: employee?.name_en ?? '',
@@ -214,7 +217,7 @@ function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClo
           <TextInput label={t('payroll.nationalId')} value={f.national_id} onChange={(e) => set({ national_id: e.currentTarget.value.replace(/\D/g, '').slice(0, 10) })} error={idOk ? undefined : t('patients.errors.nationalId')} dir="ltr" />
           <TextInput label={t('payroll.nationality')} description={t('payroll.nationalityHint')} value={f.nationality} onChange={(e) => set({ nationality: e.currentTarget.value.toUpperCase().slice(0, 2) })} dir="ltr" />
           <TextInput label={t('payroll.jobTitle')} value={f.job_title} onChange={(e) => set({ job_title: e.currentTarget.value })} />
-          <Select label={t('payroll.doctor')} description={t('payroll.doctorHint')} data={(doctors.data ?? []).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={f.doctor_id} onChange={(v) => set({ doctor_id: v })} clearable searchable data-testid="emp-doctor" />
+          <Select label={t('payroll.doctor')} description={t('payroll.doctorHint')} data={(doctors.data ?? []).filter((d) => !taken.has(d.id)).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={f.doctor_id} onChange={(v) => set({ doctor_id: v })} clearable searchable data-testid="emp-doctor" />
           <DateInput label={t('payroll.joinDate')} valueFormat="DD/MM/YYYY" dateParser={parseTypedDate} value={dayjs(f.join_date).toDate()} onChange={(d) => d && set({ join_date: dayjs(d).format('YYYY-MM-DD') })} required />
           <DateInput label={t('payroll.endDate')} valueFormat="DD/MM/YYYY" dateParser={parseTypedDate} value={f.end_date ? dayjs(f.end_date).toDate() : null} onChange={(d) => set({ end_date: d ? dayjs(d).format('YYYY-MM-DD') : null })} clearable />
           <NumberInput label={t('payroll.salary')} description={t('payroll.salaryHint')} value={f.monthly_salary} onChange={(v) => set({ monthly_salary: String(v) })} min={0} decimalScale={2} hideControls dir="ltr" required data-testid="emp-salary" />

@@ -364,10 +364,14 @@ Copy-Item $ca (Join-Path $Data 'clinic-ca.crt') -Force
 Invoke-Native 'netsh.exe' @('advfirewall', 'firewall', 'add', 'rule', 'name=Clinic Server (web)', 'dir=in', 'action=allow', 'protocol=TCP', 'localport=80,443', 'profile=private,domain') 'opening the firewall'
 
 $fp = (Get-FileHash -Algorithm SHA256 -InputStream ([IO.MemoryStream]::new(([Security.Cryptography.X509Certificates.X509Certificate2]::new($ca)).RawData))).Hash -replace '(..)(?!$)', '$1:'
+$ips = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+  Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } |
+  ForEach-Object { "https://$($_.IPAddress)" }) -join '  '
 $readme = @"
 Clinic Server
 =============
 Open:              https://$serverName   (also https://localhost on this PC)
+Or by IP address:  $ips   (give this PC a fixed address in the router)
 Administrator:     $($p.admin_user)
 Clinic CA:         $Data\clinic-ca.crt
 CA fingerprint:    $fp   (compare it in the desktop app's first-launch screen)

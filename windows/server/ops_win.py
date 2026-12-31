@@ -108,6 +108,17 @@ def encrypt(src: Path, dst: Path) -> None:
 
 
 def decrypt(src: Path, dst: Path) -> None:
+    """Writes dst only once the whole file checked out: a wrong key or a damaged backup leaves
+    nothing behind (a half-written patient file would otherwise be skipped by later restores)."""
+    part = dst.with_name(dst.name + ".part")
+    try:
+        _decrypt(src, part)
+        os.replace(part, dst)
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def _decrypt(src: Path, dst: Path) -> None:
     size = src.stat().st_size
     with src.open("rb") as fi:
         if fi.read(5) != MAGIC:
@@ -176,22 +187,28 @@ def files_dir() -> Path:
     return DATA / "files"
 
 
+_shipped: set[str] = set()  # files already on the backup folder (saves a check on the backup drive per file per minute)
+
+
 def ship_files() -> None:
     """Patient images and documents: each new file is encrypted onto the backup folder."""
     src = files_dir()
     if not src.exists():
         return
     out_root = backup_dir() / "files"
+    if not out_root.exists():
+        _shipped.clear()  # the backup folder was emptied or moved aside
     new = 0
     for f in src.rglob("*"):
-        if not f.is_file() or f.name.endswith(".part") or "tmp" in f.relative_to(src).parts[:1]:
+        rel = f.relative_to(src).as_posix()
+        if rel in _shipped or f.name.endswith(".part") or rel.startswith("tmp/") or not f.is_file():
             continue
-        out = out_root / (f.relative_to(src).as_posix() + ".enc")
-        if out.exists():
-            continue
-        out.parent.mkdir(parents=True, exist_ok=True)
-        encrypt(f, out)
-        new += 1
+        out = out_root / (rel + ".enc")
+        if not out.exists():
+            out.parent.mkdir(parents=True, exist_ok=True)
+            encrypt(f, out)
+            new += 1
+        _shipped.add(rel)
     if new:
         log(f"backed up {new} patient file(s)")
 

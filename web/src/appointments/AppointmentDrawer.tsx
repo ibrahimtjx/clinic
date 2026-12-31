@@ -38,6 +38,7 @@ import { hhmm, isoAt, localDate, minutesOf, parseHHMM, todayStr } from './time';
 import type { Appointment, DraftAppointment } from './types';
 import { printDoc } from '../lib/print';
 import { WhatsAppButton } from './WhatsAppReminder';
+import { useOnChange } from '../lib/useOnChange';
 
 interface Form {
   patient_id: number | null;
@@ -127,11 +128,11 @@ export function AppointmentDrawer({
   const [busy, setBusy] = useState(false);
   const [confirmOpen, confirm] = useDisclosure(false);
 
-  useEffect(() => {
+  useOnChange(initial, () => {
     setForm(initial);
     setVersion(appointment?.version ?? 0);
     setError(null);
-  }, [initial, appointment]);
+  });
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);

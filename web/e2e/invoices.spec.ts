@@ -68,6 +68,7 @@ test('the accountant corrects a part-paid bill and the invoice goes out by Whats
   await page.getByTestId('amount-0').fill('100');
   await page.getByTestId('confirm-collect').click();
   await page.getByRole('button', { name: /فتح الفاتورة|Open invoice/ }).click();
+  await page.waitForURL(/\/billing\/invoice\/\d+/); // the screen loads when first opened
   const url = page.url();
 
   await page.context().clearCookies();

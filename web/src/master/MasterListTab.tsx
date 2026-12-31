@@ -35,7 +35,7 @@ import {
   type Icon,
 } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePrefs } from '../app/preferences';
@@ -48,6 +48,7 @@ import { api, ApiError } from '../lib/api';
 import { errorMessage } from '../lib/errors';
 import { useList, type Resource } from './queries';
 import type { ColorName } from './types';
+import { useOnChange } from '../lib/useOnChange';
 
 interface BaseItem {
   id: number;
@@ -347,11 +348,11 @@ function ItemDrawer<T extends BaseItem>({
   const [busy, setBusy] = useState(false);
   const [confirmOpen, confirm] = useDisclosure(false);
 
-  useEffect(() => {
+  useOnChange(initial, () => {
     setForm(initial);
     setVersion(item && item !== 'new' ? item.version : 0);
     setError(null);
-  }, [initial, item]);
+  });
 
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const set = (k: string, v: unknown) => setForm((f) => ({ ...f, [k]: v }));

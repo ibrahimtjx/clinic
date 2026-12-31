@@ -4,10 +4,19 @@
 #   stop | start      stop the clinic system / start it again
 #   logs [service]    recent messages (api, web, db, proxy, ops)
 #   reset-password U  a temporary password for user U (forgotten password)
+#   create-admin [U]  a new administrator (default user name: admin), e.g. if the install stopped early
+#   demo              add fake demo patients and activity (refused once there are real patients)
+#   addresses         after this Mac's IP address changed: let the PCs use the new one
 #   ca                the clinic certificate's fingerprint (compare on each PC when trusting it)
 set -euo pipefail
 HOME_DIR="${CLINIC_HOME:-$HOME/ClinicServer}"
-compose() { docker compose --project-directory "$HOME_DIR/app" --env-file "$HOME_DIR/.env" -f "$HOME_DIR/app/docker-compose.yml" "$@"; }
+ENV_FILE="$HOME_DIR/.env"
+compose() { docker compose --project-directory "$HOME_DIR/app" --env-file "$ENV_FILE" -f "$HOME_DIR/app/docker-compose.yml" "$@"; }
+set_env() {
+  grep -v "^$1=" "$ENV_FILE" > "$ENV_FILE.tmp" || true
+  printf '%s="%s"\n' "$1" "$2" >> "$ENV_FILE.tmp"
+  mv "$ENV_FILE.tmp" "$ENV_FILE"; chmod 600 "$ENV_FILE"
+}
 docker info >/dev/null 2>&1 || { echo "Docker Desktop is not running: open it first (Applications → Docker)."; exit 1; }
 case "${1:-status}" in
   status) compose ps --format 'table {{.Service}}\t{{.Status}}' ;;
@@ -17,6 +26,22 @@ case "${1:-status}" in
   reset-password)
     [ -n "${2:-}" ] || { echo "Usage: clinic reset-password USERNAME"; exit 2; }
     compose exec api python -m app.cli reset-password --username "$2" ;;
+  create-admin)
+    user="${2:-admin}"
+    echo "Typing does not show on screen; press Enter when done."
+    read -r -s -p "Password for '$user' (at least 10 characters): " pw; echo
+    read -r -s -p "The same password again: " again; echo
+    [ "$pw" = "$again" ] || { echo "The two passwords are different. Nothing was changed."; exit 1; }
+    compose exec -T api python -m app.cli create-admin --username "$user" --name-ar "مدير النظام" \
+      --name-en "Administrator" --password "$pw" ;;
+  demo) compose exec -T api python -m app.cli seed-demo ;;
+  addresses)
+    ips="$( (ifconfig 2>/dev/null || hostname -I 2>/dev/null | tr ' ' '\n' | sed 's/^/inet /') | awk '/inet /{print $2}' | grep -E '^[0-9.]+$' | grep -v -e '^127\.' -e '^169\.254\.' | sort -u | tr '\n' ' ' || true)"
+    extra="localhost ${ips% }"; extra="${extra% }"
+    http_extra=""; for h in $extra; do http_extra="$http_extra http://$h"; done
+    ip="$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}' || true)"
+    set_env EXTRA_HOSTS "$extra"; set_env EXTRA_HTTP_HOSTS "${http_extra# }"; set_env DEFAULT_SNI "${ip:-localhost}"
+    compose up -d --wait proxy && echo "The PCs can now use: https://${ip:-(no network address found)}" ;;
   ca) compose exec -T proxy cat /data/caddy/pki/authorities/local/root.crt | openssl x509 -noout -fingerprint -sha256 ;;
-  *) sed -n 2,8p "$0"; exit 2 ;;
+  *) sed -n 2,11p "$0"; exit 2 ;;
 esac
