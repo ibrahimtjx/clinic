@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from app.audit import log_event
@@ -437,6 +438,7 @@ def _with_balances(db: Session, o: ReceiptOut, patient_id: int) -> ReceiptOut:
 
 # ---------------------------------------------------------------- collect a payment order
 class CollectIn(BaseModel):
+    request_key: UUID | None = None  # one per payment form: a resend is not paid twice
     version: int
     expected_patient_share: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
     payments: list[PaymentIn] = Field([], max_length=10)
@@ -456,6 +458,16 @@ def collect_payment(pid: int, body: CollectIn, db: DbSession, p: Principal = Col
     po = db.get(PaymentOrder, pid, with_for_update=True)
     if po is None or po.deleted_at is not None:
         raise not_found()
+    if body.request_key and (
+        done := db.scalar(select(Receipt).where(Receipt.request_key == body.request_key))
+    ):
+        # Sent again after the network dropped: the bill was already paid, show that payment.
+        inv = db.get(Invoice, done.invoice_id) if done.invoice_id else None
+        return CollectOut(
+            invoice=_invoice_out(db, inv) if inv else None,
+            receipt=_with_balances(db, _receipt_out(db, done), po.patient_id),
+            remaining=ledger.order_remaining(po),
+        )
     check_version(po.version, body.version, updater_name(db, po), po.updated_at)
     if po.status not in ("sent", "part_paid"):
         raise err("document_closed", status.HTTP_409_CONFLICT, status=po.status)
@@ -474,7 +486,11 @@ def collect_payment(pid: int, body: CollectIn, db: DbSession, p: Principal = Col
             patient_share=f"{po.patient_share:.2f}",
             total=f"{po.total:.2f}",
         )
-    res = ledger.collect(db, po, body.payments, body.note, p)
+    db.info["receipt_request_key"] = body.request_key
+    try:
+        res = ledger.collect(db, po, body.payments, body.note, p)
+    finally:
+        db.info.pop("receipt_request_key", None)
     db.commit()
     receipt = (
         _with_balances(db, _receipt_out(db, res.receipt), po.patient_id) if res.receipt else None
@@ -585,7 +601,7 @@ def list_invoices(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     unpaid: bool = False,
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[InvoiceOut]:
     stmt = select(Invoice)
     if (mine := scoped_doctor(db, p)) is not None:
@@ -623,6 +639,7 @@ class CreditIn(BaseModel):
     reason: str = Field(min_length=3, max_length=1000)
     lines: list[CreditLineIn] | None = Field(None, max_length=100)  # None = the whole invoice
     refund: RefundIn | None = None
+    request_key: UUID | None = None  # one per form: a resend gives no second refund
 
 
 @router.post("/invoices/{iid}/credit-notes", response_model=CreditNoteOut, status_code=201)
@@ -634,8 +651,25 @@ def create_credit_note(
         raise not_found()
     if body.lines is not None and not body.lines:
         raise err("nothing_to_credit")
-    cn = ledger.issue_credit_note(db, inv, body.reason, body.lines, body.refund, p)
-    db.commit()
+    if body.request_key and (
+        done := db.scalar(select(CreditNote).where(CreditNote.request_key == body.request_key))
+    ):
+        if done.invoice_id != iid:
+            raise err("duplicate", status.HTTP_409_CONFLICT)
+        return _credit_out(db, done)
+    db.info["credit_request_key"] = body.request_key
+    try:
+        cn = ledger.issue_credit_note(db, inv, body.reason, body.lines, body.refund, p)
+    finally:
+        db.info.pop("credit_request_key", None)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        done = db.scalar(select(CreditNote).where(CreditNote.request_key == body.request_key))
+        if done is None or body.request_key is None:
+            raise
+        return _credit_out(db, done)
     return _credit_out(db, cn)
 
 
@@ -756,7 +790,7 @@ def list_credit_notes(
     db: DbSession,
     _: Principal = IView,
     patient_id: int | None = None,
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[CreditNoteBrief]:
     stmt = select(CreditNote)
     if patient_id:
@@ -789,7 +823,7 @@ def list_receipts(
     p: Principal = Depends(require()),
     patient_id: int | None = None,
     kind: str | None = None,
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[ReceiptOut]:
     _can_see_money(p)
     stmt = select(Receipt)
@@ -887,21 +921,53 @@ def patient_account(pid: int, db: DbSession, p: Principal = Depends(require())) 
 
 
 class PayBalanceIn(BaseModel):
+    request_key: UUID | None = None  # one per payment form: a resend is not paid twice
     payments: list[PaymentIn] = Field(min_length=1, max_length=10)
     invoice_ids: list[int] | None = None
     order_ids: list[int] | None = None
     note: str = Field("", max_length=1000)
 
 
+def _once(db: Session, key: UUID | None, pid: int, make) -> Receipt:
+    """Take a payment once per form (request_key): a resend returns the first receipt."""
+    if key:
+        old = db.scalar(select(Receipt).where(Receipt.request_key == key))
+        if old is not None:
+            if old.patient_id != pid:
+                raise err("duplicate", status.HTTP_409_CONFLICT)
+            return old
+    db.info["receipt_request_key"] = key
+    try:
+        r = make()
+    finally:
+        db.info.pop("receipt_request_key", None)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        old = db.scalar(select(Receipt).where(Receipt.request_key == key)) if key else None
+        if old is None or old.patient_id != pid:
+            raise
+        return old
+    return r
+
+
 @router.post("/patients/{pid}/payments", response_model=ReceiptOut, status_code=201)
 def pay_balance(pid: int, body: PayBalanceIn, db: DbSession, p: Principal = Collect) -> ReceiptOut:
     pt = _patient(db, pid, p)
-    r = ledger.pay_balance(db, pt, body.payments, body.invoice_ids, body.note, p, body.order_ids)
-    db.commit()
+    r = _once(
+        db,
+        body.request_key,
+        pid,
+        lambda: ledger.pay_balance(
+            db, pt, body.payments, body.invoice_ids, body.note, p, body.order_ids
+        ),
+    )
     return _with_balances(db, _receipt_out(db, r), pid)
 
 
 class DepositIn(BaseModel):
+    request_key: UUID | None = None  # one per payment form: a resend is not paid twice
     payments: list[PaymentIn] = Field(min_length=1, max_length=10)
     plan_id: int | None = None
     note: str = Field("", max_length=1000)
@@ -914,12 +980,17 @@ def take_deposit(pid: int, body: DepositIn, db: DbSession, p: Principal = Collec
         plan = db.get(TreatmentPlan, body.plan_id)
         if plan is None or plan.patient_id != pid or plan.deleted_at is not None:
             raise err("unknown_plan")
-    r = ledger.take_deposit(db, pt, body.payments, body.plan_id, body.note, p)
-    db.commit()
+    r = _once(
+        db,
+        body.request_key,
+        pid,
+        lambda: ledger.take_deposit(db, pt, body.payments, body.plan_id, body.note, p),
+    )
     return _with_balances(db, _receipt_out(db, r), pid)
 
 
 class DepositRefundIn(BaseModel):
+    request_key: UUID | None = None
     payments: list[PaymentIn] = Field(min_length=1, max_length=10)
     note: str = Field(min_length=3, max_length=1000)
 
@@ -930,8 +1001,12 @@ def refund_deposit(
 ) -> ReceiptOut:
     """Give money held on account back to the patient (needs the refund permission)."""
     pt = _patient(db, pid, p)
-    r = ledger.refund_deposit(db, pt, body.payments, body.note, p)
-    db.commit()
+    r = _once(
+        db,
+        body.request_key,
+        pid,
+        lambda: ledger.refund_deposit(db, pt, body.payments, body.note, p),
+    )
     return _with_balances(db, _receipt_out(db, r), pid)
 
 
@@ -1048,7 +1123,7 @@ def list_closings(
     db: DbSession,
     p: Principal = Depends(require()),
     user_id: int | None = None,
-    limit: int = Query(100, le=500),
+    limit: int = Query(100, ge=1, le=500),
 ) -> list[ClosingOut]:
     stmt = select(CashClosing)
     if not p.can("cashbox.close"):

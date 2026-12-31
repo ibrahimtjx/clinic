@@ -5,7 +5,7 @@ import base64
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app.models import Invoice, NumberSequence, Patient
@@ -428,3 +428,59 @@ def test_correcting_a_part_payment_corrects_the_whole_bill(client, setup, db, ma
     # The accountant no longer takes money: reception does (owner, 2026-12-02).
     r = client.post(f"/patients/{rid}/payments", json={"payments": [cash("1")]})
     assert r.status_code == 403
+
+
+def test_a_payment_sent_twice_is_taken_once(client, setup, db):
+    """1.0: the network dropped after 'Pay' and reception clicked again."""
+    import uuid
+
+    from app.models import Receipt
+
+    login(client, "amal")
+    pid = setup["resident"].id
+    key = str(uuid.uuid4())
+    body = {"payments": [cash("200")], "request_key": key}
+    first = client.post(f"/patients/{pid}/deposits", json=body)
+    again = client.post(f"/patients/{pid}/deposits", json=body)
+    assert first.status_code == 201 and again.status_code == 201
+    assert first.json()["id"] == again.json()["id"]
+    assert bal(db, setup["resident"])[1] == "200.00"
+    # A new form (a new key) is a new payment.
+    client.post(f"/patients/{pid}/deposits", json={**body, "request_key": str(uuid.uuid4())})
+    assert bal(db, setup["resident"])[1] == "400.00"
+    # Paying a bill: the resend shows the same invoice instead of "changed by someone else".
+    po = send_po(client, setup["resident"], [line(setup["veneer"])])
+    key = str(uuid.uuid4())
+    one = collect(client, po, [cash("1380")], request_key=key)
+    two = collect(client, po, [cash("1380")], request_key=key)
+    assert one.status_code == 201 and two.status_code == 201
+    assert one.json()["invoice"]["id"] == two.json()["invoice"]["id"]
+    assert (
+        db.scalar(select(func.count()).select_from(Receipt).where(Receipt.patient_id == pid)) == 3
+    )
+
+
+def test_a_credit_note_sent_twice_refunds_once(client, setup, db, make_user):
+    """1.0: crediting one of two teeth, with cash back, then a resend after the network dropped."""
+    import uuid
+
+    from app.models import CreditNote
+
+    make_user("boss", ["manager"])
+    po = send_po(client, setup["resident"], [line(setup["veneer"], qty="2")])
+    inv = collect(client, po, [cash(po["patient_share"])]).json()["invoice"]
+    login(client, "boss")
+    body = {
+        "reason": "سن واحد فقط",
+        "lines": [{"invoice_line_id": inv["lines"][0]["id"], "qty": "1"}],
+        "refund": {"payments": [cash("1380")]},
+        "request_key": str(uuid.uuid4()),
+    }
+    one = client.post(f"/invoices/{inv['id']}/credit-notes", json=body)
+    two = client.post(f"/invoices/{inv['id']}/credit-notes", json=body)
+    assert one.status_code == 201, one.text
+    assert two.status_code == 201 and one.json()["id"] == two.json()["id"]
+    assert db.scalar(select(func.count()).select_from(CreditNote)) == 1
+    # Without the key the same request is a second credit (the other tooth): allowed.
+    del body["request_key"]
+    assert client.post(f"/invoices/{inv['id']}/credit-notes", json=body).status_code == 201

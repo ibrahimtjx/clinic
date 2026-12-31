@@ -38,6 +38,7 @@ import { CollectModal, openPrint, Stat } from "./CollectModal";
 import type { Account, Invoice, Receipt, UnpaidOrder } from "./ledgerTypes";
 import type { BillingDoc } from "./types";
 import { paymentRow, PaymentRows, rowsTotal, toPayments } from "./PaymentRows";
+import { newRequestKey } from "../lib/requestKey";
 
 /** Balance, money on account and unpaid bills for one patient (SPEC 10.5). */
 export function AccountPanel({ patientId }: { patientId: number }) {
@@ -244,6 +245,7 @@ function MoneyForm({
     paymentRow("cash", kind === "deposit" ? "0.00" : (due ?? "0.00")),
   ]);
   const [note, setNote] = useState("");
+  const [requestKey] = useState(newRequestKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Receipt | null>(null);
@@ -262,7 +264,7 @@ function MoneyForm({
     try {
       const r = await api<Receipt>(`/patients/${patientId}/${path}`, {
         method: "POST",
-        body: { payments: toPayments(rows), note, invoice_ids: invoiceIds },
+        body: { payments: toPayments(rows), note, invoice_ids: invoiceIds, request_key: requestKey },
       });
       setDone(r);
       void qc.invalidateQueries({ queryKey: ["account", patientId] });

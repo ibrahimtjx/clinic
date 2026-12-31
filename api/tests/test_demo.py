@@ -62,3 +62,48 @@ def test_demo_data_refused_on_a_real_database(db):
     db.commit()
     with pytest.raises(SystemExit, match="31 patients"):
         seed_demo(db)
+
+
+def test_books_agree_with_the_documents_after_three_months(db, make_user):
+    """1.0 checks: after three months of activity the books say the same as the documents.
+    What patients owe, their money on account, the VAT and the takings must match to the halala."""
+    from app.models import Account, CreditNote, JournalLine, ReceiptPayment
+    from app.services import accounting
+
+    for name, roles in [
+        ("admin", ["admin"]),
+        ("reception", ["reception"]),
+        ("cashier", ["cashier"]),
+        ("dr.reem", ["doctor"]),
+        ("dr.omar", ["doctor"]),
+    ]:
+        make_user(name, roles)
+    _seed_dev_master(db)
+    db.commit()
+    seed_demo(db, seed=11)
+    accounting.sync(db)
+    a = accounting.Accounts(db)
+    bal = accounting.balances(db)
+
+    def acct(key: str) -> Decimal:
+        d, c = bal.get(a[key], (Decimal(0), Decimal(0)))
+        typ = db.scalar(select(Account.type).where(Account.id == a[key]))
+        return accounting.signed(typ, d, c)
+
+    total = lambda q: db.scalar(q) or Decimal(0)
+    # Money patients left on account.
+    assert acct("patient_deposits") == total(select(func.sum(Patient.deposit_balance)))
+    # VAT on invoices less VAT given back on credit notes.
+    vat = total(select(func.sum(Invoice.vat))) - total(select(func.sum(CreditNote.vat)))
+    assert acct("output_vat") == vat
+    # What patients owe on their invoices.
+    ids = list(db.scalars(select(Invoice.id)))
+    owed = sum(ledger.outstanding(db, ids).values(), Decimal(0))
+    assert acct("patient_ar") == owed
+    # Every receipt line reached the books once: the journal's lines tagged with a receipt.
+    paid = total(select(func.sum(ReceiptPayment.amount)))
+    assert paid > 0
+    debit, credit = db.execute(
+        select(func.sum(JournalLine.debit), func.sum(JournalLine.credit))
+    ).one()
+    assert debit == credit

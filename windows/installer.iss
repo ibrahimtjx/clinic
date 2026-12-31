@@ -1,5 +1,5 @@
 ﻿; Clinic Server for Windows: installer (Inno Setup 6). Built by windows/build.ps1:
-;   ISCC.exe /DAppVersion=0.11.0 /DBundle=<bundle folder> installer.iss
+;   ISCC.exe /DAppVersion=1.0.0 /DBundle=<bundle folder> installer.iss
 ;
 ; Silent install (IT, tests):
 ;   Clinic-Server-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /AdminPassword=... [/ServerName=clinic-server]

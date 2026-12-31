@@ -167,6 +167,9 @@ def _receipt(
 ) -> Receipt:
     total = sum((x.amount for x in payments), ZERO)
     r = Receipt(
+        # The payment form's one-time key, set by the router for this request (append-only rows
+        # cannot be given it afterwards). Only the request's first receipt takes it.
+        request_key=db.info.pop("receipt_request_key", None),
         receipt_no=numbering.allocate(db, "receipt"),
         kind=kind,
         patient_id=patient_id,
@@ -647,6 +650,7 @@ def issue_credit_note(
     previous = _lock_chain(db)
     clinic = get_clinic_info(db)
     cn = CreditNote(
+        request_key=db.info.pop("credit_request_key", None),
         credit_note_no=numbering.allocate(db, "credit_note"),
         invoice_id=inv.id,
         patient_id=inv.patient_id,

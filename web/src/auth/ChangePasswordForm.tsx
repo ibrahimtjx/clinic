@@ -1,4 +1,4 @@
-import { Alert, Button, List, PasswordInput, Stack } from '@mantine/core';
+import { Alert, Button, List, Stack } from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 import { errorMessage } from '../lib/errors';
 import { useAuth } from './AuthProvider';
 import type { TokenOut } from './types';
+import { SecretInput } from '../components/SecretInput';
 
 /** Change own password. Policy (SPEC 3.3): at least 10 characters and not the username. */
 export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
@@ -48,8 +49,8 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
             {error}
           </Alert>
         )}
-        <PasswordInput label={t('password.current')} value={current} onChange={(e) => setCurrent(e.currentTarget.value)} autoComplete="current-password" required autoFocus />
-        <PasswordInput
+        <SecretInput label={t('password.current')} value={current} onChange={(e) => setCurrent(e.currentTarget.value)} autoComplete="current-password" required autoFocus />
+        <SecretInput
           label={t('password.new')}
           value={next}
           onChange={(e) => setNext(e.currentTarget.value)}
@@ -57,7 +58,7 @@ export function ChangePasswordForm({ onDone }: { onDone?: () => void }) {
           required
           error={tooShort ? t('errors.password_too_short') : sameAsUser ? t('errors.password_equals_username') : undefined}
         />
-        <PasswordInput
+        <SecretInput
           label={t('password.confirm')}
           value={confirm}
           onChange={(e) => setConfirm(e.currentTarget.value)}

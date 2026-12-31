@@ -1,4 +1,4 @@
-import { Alert, Button, Group, Modal, PasswordInput, Stack, Text } from '@mantine/core';
+import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconCheck } from '@tabler/icons-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -10,6 +10,8 @@ import { errorMessage } from '../lib/errors';
 import { useAuth } from './AuthProvider';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import type { Me } from './types';
+import { onlyDigits } from '../lib/digits';
+import { SecretInput } from '../components/SecretInput';
 
 export type AccountModal = 'password' | 'pin' | null;
 
@@ -71,8 +73,8 @@ function PinForm({ onDone }: { onDone: () => void }) {
             {errorMessage(t, error, lang)}
           </Alert>
         )}
-        <PasswordInput label={t('pin.newPin')} value={pin} onChange={(e) => setPin(e.currentTarget.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" dir="ltr" required autoFocus data-testid="pin-new" />
-        <PasswordInput label={t('pin.confirmWithPassword')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" required data-testid="pin-password" />
+        <SecretInput label={t('pin.newPin')} value={pin} onChange={(e) => setPin(onlyDigits(e.currentTarget.value, 6))} inputMode="numeric" autoComplete="off" dir="ltr" required autoFocus data-testid="pin-new" />
+        <SecretInput label={t('pin.confirmWithPassword')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoComplete="current-password" required data-testid="pin-password" />
         <Group justify="space-between">
           {me?.has_pin ? (
             <Button variant="subtle" color="red" onClick={() => void remove()}>

@@ -7,6 +7,7 @@ source /ops/lib.sh
 set +e
 log "ops started (backup dir $BACKUP)"
 roles_done=no
+drive_missing=no
 while true; do
   if is_primary; then
     heartbeat primary || record_error "heartbeat failed"
@@ -15,7 +16,18 @@ while true; do
     if [ -n "${PEER_IP:-}" ] && [ "$(PGPASSWORD=${MONITOR_PASSWORD:-} psql -h "$PEER_IP" -p "${PEER_DB_PORT:-5432}" -U clinic_monitor -X -t -A -c 'select pg_is_in_recovery()' 2>/dev/null)" = f ]; then
       record_error "TWO PRIMARIES: the server at $PEER_IP is also a primary. Stop it and run ops/rebuild-standby.sh on it."
     fi
-    if [ -s "$KEY" ]; then
+    if [ "${BACKUP_MARKER:-0}" = 1 ] && [ ! -e "$BACKUP/.clinic-backup" ]; then
+      # The installer marks the backup folder. Without the mark this is not that folder: the
+      # backup drive is unplugged (or a different one is in), and writing here would put the
+      # backups on the server's own disk. WAL waits in staging until the drive is back.
+      record_error "the backup drive is not connected: ${BACKUP_DIR_HOST:-the backup folder} is missing its .clinic-backup file. Connect the backup drive; backups resume by themselves."
+      drive_missing=yes
+    elif [ -s "$KEY" ]; then
+      if [ "$drive_missing" = yes ]; then  # the warning goes as soon as the drive is back
+        log "backup drive connected again"
+        set_status "last_error = null"
+        drive_missing=no
+      fi
       /ops/ship-wal.sh || record_error "WAL shipping failed"
       /ops/ship-files.sh || record_error "patient files backup failed"
       if [ "$(date +%H%M)" -ge "${BACKUP_TIME:-0200}" ] && ! compgen -G "$BACKUP/dumps/daily/clinic-$(date +%Y%m%d)-*.dump.gpg" >/dev/null; then

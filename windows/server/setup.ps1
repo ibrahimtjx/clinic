@@ -271,6 +271,21 @@ function Reset-Database($vars) {
   New-ClinicDb $vars['POSTGRES_PASSWORD'] $vars['PGPORT']
 }
 
+# Mark the backup folder: the backup service writes only where it finds this mark, so with the
+# backup drive unplugged (or another drive on the same letter) it warns instead of writing elsewhere.
+function Set-BackupMark($vars) {
+  $bk = $vars['BACKUP_DIR']
+  if ($bk -and (Test-Path $bk)) {
+    New-Item -ItemType File -Force -Path (Join-Path $bk '.clinic-backup') | Out-Null
+    if (-not $vars.ContainsKey('BACKUP_MARKER')) {
+      Add-Content -Path $EnvFile -Value 'BACKUP_MARKER=1' -Encoding UTF8
+      $vars['BACKUP_MARKER'] = '1'
+    }
+  } else {
+    Write-Warning "The backup folder $bk is not there: connect the backup drive. Backups wait until it is back."
+  }
+}
+
 # ------------------------------------------------------------------ upgrade
 if (Test-Path $EnvFile) {
   Say 'Existing clinic data found: upgrading'
@@ -283,6 +298,7 @@ if (Test-Path $EnvFile) {
   }
   Install-WinswServices
   if ($up -and $up.new_database) { Reset-Database $vars } else { Restore-Missing }
+  Set-BackupMark $vars
   Start-All $vars
   if ($up -and $up.new_database) {
     New-Admin $vars $up
@@ -318,6 +334,7 @@ foreach ($d in 'config', 'pgdata', 'wal-staging', 'wal-staging\restore', 'caddy'
 }
 $backupDir = if ($p.backup_dir) { $p.backup_dir } else { Join-Path $Data 'backups' }
 New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+New-Item -ItemType File -Force -Path (Join-Path $backupDir '.clinic-backup') | Out-Null
 
 # Settings and secrets: readable by Administrators and SYSTEM only.
 icacls $Config /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
@@ -338,6 +355,7 @@ $vars = [ordered]@{
   BACKUP_DIR            = $backupDir
   BACKUP_KEY_FILE       = (Join-Path $Config 'backup.key')
   BACKUP_TIME           = '0200'
+  BACKUP_MARKER         = '1'
 }
 $envText = "# Clinic Server settings (made by setup.ps1). Keep secret.`r`n" + (($vars.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`r`n") + "`r`n"
 [System.IO.File]::WriteAllText($EnvFile, $envText, (New-Object System.Text.UTF8Encoding $false))

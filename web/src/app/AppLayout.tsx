@@ -49,6 +49,7 @@ import { AccountModals, type AccountModal } from '../auth/AccountModals';
 import { DESIGN_ITEM, visibleNav, type NavItem } from './nav';
 import { usePrefs, useToggleTheme } from './preferences';
 import classes from './AppLayout.module.css';
+import { MOD } from '../lib/keys';
 
 export function AppLayout() {
   const { t } = useTranslation();
@@ -194,7 +195,7 @@ function TopBar() {
           {t('topbar.search')}
         </Text>
         <Group gap={4} dir="ltr" wrap="nowrap">
-          <Kbd size="xs">Ctrl</Kbd>
+          <Kbd size="xs">{MOD}</Kbd>
           <Kbd size="xs">K</Kbd>
         </Group>
       </UnstyledButton>
@@ -260,7 +261,7 @@ function TopBar() {
             <Menu.Item
               leftSection={isDark ? <IconSun size={16} /> : <IconMoon size={16} />}
               onClick={toggle}
-              rightSection={<Kbd size="xs">Ctrl+Shift+L</Kbd>}
+              rightSection={<Kbd size="xs">{MOD}+Shift+L</Kbd>}
               data-testid="toggle-theme"
             >
               {isDark ? t('topbar.light') : t('topbar.dark')}

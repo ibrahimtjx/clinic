@@ -33,14 +33,16 @@ test('doctor writes a sick leave with dates and prints it', async ({ page, baseU
   await expect(print.getByTestId('leave-print')).toContainText(/1/);
 });
 
-test('reception opens WhatsApp with the reminder for tomorrow', async ({ page, context, baseURL }) => {
+test('reception opens WhatsApp with the reminder for the next clinic day', async ({ page, context, baseURL }) => {
   await context.route('https://wa.me/**', (route) => route.fulfill({ status: 200, body: 'whatsapp' }));
   // Book an appointment tomorrow for a patient with a mobile number.
   const api = await request.newContext({ baseURL, ignoreHTTPSErrors: true });
   const tok = (await (await api.post('/api/auth/login', { data: { username: 'reception', password: 'Clinic-dev-2026' } })).json()).access_token;
   const H = { Authorization: `Bearer ${tok}` };
-  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-  const slots = await (await api.get(`/api/appointments/free-slots?from=${tomorrow}&to=${tomorrow}&duration=15&limit=40`, { headers: H })).json();
+  // The next day the clinic works (tomorrow may be its day off, e.g. Friday): the reminders
+  // window shows the next day that has appointments.
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const slots = await (await api.get(`/api/appointments/free-slots?from=${day(1)}&to=${day(7)}&duration=15&limit=40`, { headers: H })).json();
   const pts = await (await api.get('/api/patients?page_size=50', { headers: H })).json();
   const pt = pts.items.find((x: { mobile: string | null }) => x.mobile);
   for (const s of slots) {

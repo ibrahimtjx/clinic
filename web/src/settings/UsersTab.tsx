@@ -8,7 +8,6 @@ import {
   Group,
   Menu,
   Modal,
-  PasswordInput,
   Select,
   Skeleton,
   Stack,
@@ -48,6 +47,7 @@ import { formatDateTime } from '../lib/format';
 import { nameOf, useDepartments } from '../master/queries';
 import { keys, useRoles, useUserAction, useUsers } from './queries';
 import { useOnChange } from '../lib/useOnChange';
+import { SecretInput } from '../components/SecretInput';
 
 export function UsersTab() {
   const { t } = useTranslation();
@@ -307,7 +307,7 @@ function UserDrawer({ user, roles, onClose }: { user: User | 'new' | null; roles
               data-testid="user-department"
             />
             {isNew && (
-              <PasswordInput label={t('users.tempPassword')} description={t('users.tempPasswordHint')} value={form.password} onChange={(e) => set('password', e.currentTarget.value)} required minLength={10} autoComplete="new-password" />
+              <SecretInput label={t('users.tempPassword')} description={t('users.tempPasswordHint')} value={form.password} onChange={(e) => set('password', e.currentTarget.value)} required minLength={10} autoComplete="new-password" />
             )}
             <Checkbox.Group label={t('users.roles')} value={form.role_ids.map(String)} onChange={(v) => set('role_ids', v.map(Number))} withAsterisk>
               <Stack gap={8} mt={6}>
@@ -375,7 +375,7 @@ function ResetPasswordModal({ user, onClose }: { user: User | null; onClose: () 
               {errorMessage(t, action.error, lang)}
             </Alert>
           )}
-          <PasswordInput label={t('users.tempPassword')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} required minLength={10} autoFocus autoComplete="new-password" />
+          <SecretInput label={t('users.tempPassword')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} required minLength={10} autoFocus autoComplete="new-password" />
           <Group justify="flex-end">
             <Button variant="default" onClick={onClose}>
               {t('common.cancel')}

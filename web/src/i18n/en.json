@@ -73,7 +73,7 @@
   },
   "home": {
     "welcome": "Welcome,",
-    "hint": "This is the welcome page of the program. It can show any information you would like here: tell us what you want to see, or request a feature.",
+    "hint": "Search for a patient, appointment or invoice in the box at the top, or press {{mod}}+K.",
     "serverTime": "Server time",
     "version": "Version"
   },
@@ -198,7 +198,12 @@
     "username": "Username",
     "password": "Password",
     "device": "This device",
-    "deviceName": "Device name (shown in the audit log)"
+    "deviceName": "Device name (shown in the audit log)",
+    "arabicKeyboard": "The keyboard is typing Arabic. Switch it to English, then type the password.",
+    "capsLock": "Caps Lock is on.",
+    "forgot": "Forgot your password?",
+    "forgotHelp": "Ask the admin to reset it in Settings → Users. If the admin forgot theirs: on the server computer run “Reset a password” from the Start menu (Windows), or ~/ClinicServer/clinic reset-password admin (Mac).",
+    "arabicKeyboardUser": "The keyboard is typing Arabic; usernames are in English. Switch the keyboard to English."
   },
   "lock": {
     "title": "Screen locked",
@@ -460,7 +465,7 @@
     "network": "Cannot reach the server.",
     "invalid_credentials": "Wrong username or password.",
     "account_locked": "The account is temporarily locked after failed sign-ins.",
-    "account_locked_until": "The account is locked until {{time}} after failed sign-ins.",
+    "account_locked_until": "The account is locked until {{time}} after wrong sign-ins. The admin can unlock it now in Settings → Users.",
     "pin_not_set": "This user has no PIN. Use the password.",
     "session_ended": "Your session ended. Please sign in again.",
     "forbidden": "You do not have permission for this.",
@@ -601,7 +606,14 @@
     "supplier_vat_required": "To claim the VAT back, enter the supplier's VAT number (15 digits).",
     "system_account": "This is a system account: it cannot be changed or switched off.",
     "unknown_account": "The account does not exist or is switched off.",
-    "unknown_lab_test": "One of the tests is not in the list."
+    "unknown_lab_test": "One of the tests is not in the list.",
+    "invalid_credentials_left": "Wrong username or password. {{left}} more tries before the account locks for a while.",
+    "account_disabled": "This account is switched off. Ask the admin to switch it back on.",
+    "invalid_date": "That date is not valid. Check the year.",
+    "invalid_pin": "Wrong PIN.",
+    "invalid_pin_left": "Wrong PIN. {{left}} more tries, then the PIN is switched off for a while and you sign in with your password.",
+    "pin_locked_until": "The PIN is switched off until {{time}} after wrong tries. Sign in with your password.",
+    "pin_locked": "The PIN is switched off for a while. Sign in with your password."
   },
   "weekdays": [
     "Sunday",
@@ -734,7 +746,9 @@
     "vat_number": "VAT number",
     "cr_number": "CR number",
     "vatHint": "15 digits",
-    "crHint": "10 digits"
+    "crHint": "10 digits",
+    "vatInvalid": "The VAT number has 15 digits and starts and ends with 3.",
+    "crInvalid": "The CR number has 10 digits."
   },
   "numbering": {
     "hint": "Numbers are issued in order with no gaps and never reused. A prefix change applies to new documents only.",
@@ -1397,7 +1411,8 @@
       "node_silent": "{{node}} has not reported since {{at}}.",
       "disk_low": "Only {{pct}}% disk space left on {{node}}.",
       "backup_low": "Only {{pct}}% space left on the backup drive of {{node}}.",
-      "ops_error": "{{node}}: {{message}}"
+      "ops_error": "{{node}}: {{message}}",
+      "backup_drive_missing": "The backup drive is not connected to {{node}}, so backups have stopped. Connect it; backups resume by themselves."
     }
   },
   "files": {
@@ -1556,7 +1571,6 @@
     "language": "Message language",
     "reminders": "WhatsApp reminders",
     "today": "Today",
-    "tomorrow": "Tomorrow",
     "progress": "{{done}} of {{total}} opened",
     "how": "Each button opens WhatsApp with the reminder written for that patient; press Send in WhatsApp. WhatsApp (or WhatsApp Web) must be signed in on this PC with the clinic's number.",
     "none": "No appointments to remind.",
@@ -1569,7 +1583,8 @@
     "invoiceText": "Hello {patient},\nYour invoice {no} from {clinic} dated {date}: {total} SAR, including VAT {vat} SAR.\nYour invoice is below.",
     "invoiceHow": "1. Save the invoice as PDF. 2. Open WhatsApp: the message is ready. 3. Drag the PDF into the chat below the message, then press Send.",
     "savePdf": "Save invoice PDF",
-    "openChat": "Open WhatsApp"
+    "openChat": "Open WhatsApp",
+    "nextDay": "Next clinic day"
   },
   "accounting": {
     "tabs": {
@@ -1762,5 +1777,21 @@
       "gosi_non_saudi_employer": "Non-Saudi: clinic %",
       "gosi_wage_cap": "Wage cap"
     }
+  },
+  "setup": {
+    "title": "Before you start",
+    "progress": "{{done}} of {{total}}",
+    "clinic": "Enter the clinic's name and phone",
+    "clinicHint": "It prints on invoices and reports. The name is still “Vertica” (the system's name).",
+    "vat": "Enter the VAT number",
+    "vatHint": "15 digits, starting and ending with 3, as on the VAT registration certificate. Needed on tax invoices.",
+    "doctors": "Add the doctors",
+    "doctorsHint": "To book appointments and write quotations.",
+    "services": "Add the services and their prices",
+    "servicesHint": "The procedures the clinic offers, with prices.",
+    "users": "Create the staff accounts",
+    "usersHint": "One account per person (reception, doctors, accountant...). Don't share the admin account.",
+    "backup": "Check the backups",
+    "backupHint": "The first backup has not finished yet. It runs by itself within minutes of installing; if not, see System health. Print the backup key and keep it safe."
   }
 }

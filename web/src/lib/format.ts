@@ -26,6 +26,12 @@ export function formatDate(value: Date | string, lang: Lang = 'ar', digits: Digi
   return `${p.day}/${p.month}/${p.year}`;
 }
 
+/** Weekday and date in words, e.g. "السبت 2 يناير" or "Saturday 2 January". */
+export function formatDayName(value: Date | string, lang: Lang = 'ar', digits: DigitStyle = 'latn'): string {
+  const d = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00+03:00`) : new Date(value);
+  return new Intl.DateTimeFormat(locale(lang, digits), { timeZone: CLINIC_TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+}
+
 /** 12-hour time, e.g. "04:30 م" or "04:30 PM". */
 export function formatTime(value: Date | string, lang: Lang = 'ar', digits: DigitStyle = 'latn'): string {
   const p = parts(new Date(value), lang, digits, { hour: '2-digit', minute: '2-digit', hour12: true });

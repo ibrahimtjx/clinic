@@ -67,6 +67,19 @@ for ($i = 0; $i -lt 60 -and -not (Get-ChildItem "$Data\backups\files" -Recurse -
 Check (Get-ChildItem "$Data\backups\files" -Recurse -Filter *.enc -ErrorAction SilentlyContinue) 'patient files backed up (encrypted)'
 $hl = Api Get '/system/health'
 Check ($hl.nodes.Count -ge 1 -and $hl.nodes[0].last_dump_at) 'health page shows the server and the last backup'
+Check (Test-Path "$Data\backups\.clinic-backup") 'backup folder marked by the installer'
+
+Say 'Backup drive unplugged (the mark is missing): backups stop with a warning'
+Move-Item "$Data\backups\.clinic-backup" "$Data\clinic-backup.away"
+& "$App\server\clinic-ops.cmd" backup-now | Out-Host
+Check ($LASTEXITCODE -ne 0) 'backup-now refuses without the mark'
+$w = Api Get '/system/warnings'
+Check (@($w.warnings | Where-Object { $_.code -eq 'backup_drive_missing' }).Count -eq 1) 'admin warning: the backup drive is not connected'
+Move-Item "$Data\clinic-backup.away" "$Data\backups\.clinic-backup"
+& "$App\server\clinic-ops.cmd" backup-now | Out-Host
+Check ($LASTEXITCODE -eq 0) 'backups resume when the drive is back'
+$w = Api Get '/system/warnings'
+Check (-not @($w.warnings | Where-Object { $_.code -in 'ops_error', 'backup_drive_missing' })) 'the warning clears'
 
 Say 'Restore the nightly backup'
 Api Post '/patients' @{ name_ar = 'بعد النسخة'; mobile = '0551234568'; national_id = '1055555556'; dob = '1991-01-01'; allow_duplicate = $true } | Out-Null

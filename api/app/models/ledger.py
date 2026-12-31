@@ -131,6 +131,7 @@ class CreditNote(Base):
     invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"), index=True)
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id"), index=True)
     reason: Mapped[str] = mapped_column(Text)
+    request_key: Mapped[uuid_mod.UUID | None] = mapped_column(Uuid, unique=True)  # see Receipt
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     issued_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     net: Mapped[Decimal] = _money()
@@ -189,6 +190,9 @@ class Receipt(Base):
     total: Mapped[Decimal] = mapped_column(MONEY)
     vat: Mapped[Decimal] = _money()  # VAT contained in the amount (for the cash box split)
     note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Sent by the payment form once per payment: the same payment sent twice (a second click
+    # after the network dropped) returns the first receipt instead of taking the money again.
+    request_key: Mapped[uuid_mod.UUID | None] = mapped_column(Uuid, unique=True)
 
 
 class ReceiptPayment(Base):

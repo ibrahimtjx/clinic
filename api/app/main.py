@@ -88,6 +88,12 @@ async def _integrity(_request: Request, exc: IntegrityError) -> JSONResponse:
     )
 
 
+@app.exception_handler(OverflowError)
+async def _overflow(_request: Request, _exc: OverflowError) -> JSONResponse:
+    """A date at the edge of the calendar (year 9999 plus a day) is a typing mistake, not a crash."""
+    return JSONResponse(status_code=422, content={"detail": {"code": "invalid_date"}})
+
+
 @app.exception_handler(StaleDataError)
 async def _stale(_request: Request, _exc: StaleDataError) -> JSONResponse:
     """Two saves of the same record raced; the later one lost (SPEC 3.6)."""

@@ -64,6 +64,8 @@ it('reception collects a split payment; the invoice is for what was paid, the re
       { method: 'cash', amount: '800.00', reference: '' },
       { method: 'mada', amount: '200.00', reference: '' },
     ],
+    // One key per payment form: a resend is not paid twice.
+    request_key: expect.stringMatching(/^[0-9a-f-]{36}$/),
   });
   expect(screen.getByTestId('bill-remaining')).toHaveTextContent('Still owed on this bill: SAR 380.00');
 });

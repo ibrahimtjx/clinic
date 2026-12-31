@@ -76,3 +76,45 @@ def test_access(client, make_user, db):
     login(client, "amal")
     assert client.get("/system/health").status_code == 403
     assert client.get("/system/warnings").json() == {"warnings": []}
+
+
+def test_unplugged_backup_drive_has_its_own_warning(client, admin, db):
+    """The backup service stops when the backup folder's mark is missing; admins are told in their
+    language that the drive is not connected (not the service's English text)."""
+    now = db.scalar(select(func.now()))
+    _node(
+        db,
+        last_error="the backup drive is not connected: E:\\clinic-backups is missing its .clinic-backup file.",
+        last_error_at=now - timedelta(minutes=1),
+    )
+    w = client.get("/system/warnings").json()["warnings"]
+    assert [x["code"] for x in w] == ["backup_drive_missing"]
+    assert w[0]["params"] == {"node": "server-1"}
+
+
+def test_first_day_checklist(client, admin, db, make_user):
+    def state():
+        return {i["key"]: i["done"] for i in client.get("/system/setup").json()["items"]}
+
+    s = state()
+    # A fresh install: the clinic still has the product's name and no VAT number, no other staff.
+    assert (
+        s["clinic"] is False and s["vat"] is False and s["users"] is False and s["backup"] is False
+    )
+    body = client.get("/settings/clinic").json()
+    body.update(name_ar="عيادة النخبة", phone="0112345678", vat_number="300000000000003")
+    assert client.put("/settings/clinic", json=body).status_code == 200
+    make_user("reem", ["reception"])
+    _node(db)  # the backup service has reported a nightly backup
+    s = state()
+    assert s["clinic"] and s["vat"] and s["users"] and s["backup"]
+    # A VAT number must start and end with 3.
+    body["vat_number"] = "123456789012345"
+    client.put("/settings/clinic", json=body)
+    assert state()["vat"] is False
+
+
+def test_checklist_is_for_admins_only(client, make_user):
+    make_user("desk", ["reception"])
+    login(client, "desk")
+    assert client.get("/system/setup").json() == {"items": []}

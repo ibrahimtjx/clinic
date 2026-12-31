@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://clinic:clinic@localhost:5432/clinic"
     timezone: str = "Asia/Riyadh"
-    app_version: str = "0.2.0"
+    app_version: str = "1.0.0"
 
     # Auth (SPEC 3.3). The secret must be identical on primary and standby servers.
     jwt_secret: str = "dev-only-insecure-secret-change-me-0123456789"

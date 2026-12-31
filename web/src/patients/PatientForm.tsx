@@ -15,6 +15,7 @@ import { NATIONAL_ID, parseTypedDate, SAUDI_MOBILE } from '../lib/format';
 import { nameOf, useDoctors, useReferralSources } from '../master/queries';
 import { useInsuranceCompanies } from './queries';
 import type { Duplicate, Patient } from './types';
+import { toLatinDigits } from '../lib/digits';
 
 /** Editable patient fields (SPEC 5.3), all as strings or booleans for the form. */
 export interface PatientFormValues {
@@ -101,8 +102,6 @@ export function toForm(p: Patient): PatientFormValues {
   };
 }
 
-const AR_DIGITS = /[٠-٩]/g;
-const toLatinDigits = (s: string) => s.replace(AR_DIGITS, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 const cleanNumber = (s: string) => toLatinDigits(s).replace(/[\s-]/g, '');
 
 /** API body from form values. Empty strings become null. */

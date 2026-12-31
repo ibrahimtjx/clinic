@@ -78,6 +78,12 @@ class User(TimestampMixin, VersionMixin, SoftDeleteMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When failed_logins last went up: mistakes older than the lockout period are forgotten.
+    last_failed_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Wrong PINs lock only the PIN (the password still works): a 4-digit PIN fumbled at the lock
+    # screen must not lock the person out of their account.
+    pin_failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    pin_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     must_change_password: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="false"
     )

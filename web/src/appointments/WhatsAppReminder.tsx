@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePrefs } from '../app/preferences';
-import { formatTime } from '../lib/format';
+import { formatDayName, formatTime } from '../lib/format';
 import { useReminder, waNumber } from '../lib/whatsapp';
 import { nameOf } from '../master/queries';
 import type { Doctor } from '../master/types';
@@ -51,15 +51,22 @@ export function WhatsAppButton({ appointment, doctor, compact = false, onSent }:
   );
 }
 
-/** Tomorrow's (or today's) appointments, one WhatsApp reminder button each. */
+/** The next clinic day's (or today's) appointments, one WhatsApp reminder button each. */
 export function RemindersModal({ opened, onClose, doctors, statuses }: { opened: boolean; onClose: () => void; doctors: Doctor[]; statuses: Map<number, { key: string }> }) {
   const { t } = useTranslation();
   const { lang, digits } = usePrefs();
-  const [which, setWhich] = useState<'today' | 'tomorrow'>('tomorrow');
+  const [which, setWhich] = useState<'today' | 'next'>('next');
   const [done, setDone] = useState<Set<number>>(new Set());
-  const day = dayjs().add(which === 'tomorrow' ? 1 : 0, 'day').format('YYYY-MM-DD');
-  const q = useAppointmentsRange(day, day, doctors.map((d) => d.id), opened && doctors.length > 0);
-  const rows = (q.data ?? []).filter((a) => a.blocks_slot && !['cancelled', 'no_show', 'completed'].includes(statuses.get(a.status_id)?.key ?? ''));
+  // "Next" is the next day that has appointments within a week, not simply tomorrow: on a Thursday
+  // it is Saturday when the clinic is closed on Friday.
+  const today = dayjs().format('YYYY-MM-DD');
+  const from = which === 'today' ? today : dayjs().add(1, 'day').format('YYYY-MM-DD');
+  const to = which === 'today' ? today : dayjs().add(7, 'day').format('YYYY-MM-DD');
+  const q = useAppointmentsRange(from, to, doctors.map((d) => d.id), opened && doctors.length > 0);
+  const live = (q.data ?? []).filter((a) => a.blocks_slot && !['cancelled', 'no_show', 'completed'].includes(statuses.get(a.status_id)?.key ?? ''));
+  const dayOf = (a: { starts_at: string }) => dayjs(a.starts_at).format('YYYY-MM-DD');
+  const day = which === 'today' ? today : live.map(dayOf).sort()[0];
+  const rows = live.filter((a) => dayOf(a) === day).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const byId = new Map(doctors.map((d) => [d.id, d]));
   return (
     <Modal opened={opened} onClose={onClose} title={t('whatsapp.reminders')} size="xl">
@@ -67,16 +74,21 @@ export function RemindersModal({ opened, onClose, doctors, statuses }: { opened:
         <Group justify="space-between">
           <SegmentedControl
             value={which}
-            onChange={(v) => setWhich(v as 'today' | 'tomorrow')}
+            onChange={(v) => setWhich(v as 'today' | 'next')}
             data={[
               { value: 'today', label: t('whatsapp.today') },
-              { value: 'tomorrow', label: t('whatsapp.tomorrow') },
+              { value: 'next', label: t('whatsapp.nextDay') },
             ]}
           />
           <Text size="sm" c="dimmed">
             {t('whatsapp.progress', { done: rows.filter((a) => done.has(a.id)).length, total: rows.length })}
           </Text>
         </Group>
+        {which === 'next' && day && (
+          <Text fw={500} data-testid="reminders-day">
+            {formatDayName(day, lang, digits)}
+          </Text>
+        )}
         <Text size="xs" c="dimmed">
           {t('whatsapp.how')}
         </Text>

@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 
 import type { Me, TokenOut } from '../auth/types';
 
-export const health = { status: 'ok', version: '0.2.0', database: 'ok', server_time: '2026-11-15T16:05:00+03:00', timezone: 'Asia/Riyadh' };
+export const health = { status: 'ok', version: '1.0.0', database: 'ok', server_time: '2026-11-15T16:05:00+03:00', timezone: 'Asia/Riyadh' };
 
 export function makeMe(over: Partial<Me> = {}): Me {
   return {

@@ -15,6 +15,7 @@ import { errorMessage } from '../lib/errors';
 import { formatDate, formatMoney, parseTypedDate } from '../lib/format';
 import { toCents } from '../lib/money';
 import { nameOf, useDoctors } from '../master/queries';
+import { onlyDigits } from '../lib/digits';
 
 export interface Employee {
   id: number;
@@ -214,7 +215,7 @@ function EmployeeModal({ employee, onClose }: { employee: Employee | null; onClo
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <TextInput label={t('accounting.nameAr')} value={f.name_ar} onChange={(e) => set({ name_ar: e.currentTarget.value })} required data-testid="emp-name" />
           <TextInput label={t('accounting.nameEn')} value={f.name_en} onChange={(e) => set({ name_en: e.currentTarget.value })} />
-          <TextInput label={t('payroll.nationalId')} value={f.national_id} onChange={(e) => set({ national_id: e.currentTarget.value.replace(/\D/g, '').slice(0, 10) })} error={idOk ? undefined : t('patients.errors.nationalId')} dir="ltr" />
+          <TextInput label={t('payroll.nationalId')} value={f.national_id} onChange={(e) => set({ national_id: onlyDigits(e.currentTarget.value, 10) })} error={idOk ? undefined : t('patients.errors.nationalId')} dir="ltr" />
           <TextInput label={t('payroll.nationality')} description={t('payroll.nationalityHint')} value={f.nationality} onChange={(e) => set({ nationality: e.currentTarget.value.toUpperCase().slice(0, 2) })} dir="ltr" />
           <TextInput label={t('payroll.jobTitle')} value={f.job_title} onChange={(e) => set({ job_title: e.currentTarget.value })} />
           <Select label={t('payroll.doctor')} description={t('payroll.doctorHint')} data={(doctors.data ?? []).filter((d) => !taken.has(d.id)).map((d) => ({ value: String(d.id), label: nameOf(d, lang) }))} value={f.doctor_id} onChange={(v) => set({ doctor_id: v })} clearable searchable data-testid="emp-doctor" />
