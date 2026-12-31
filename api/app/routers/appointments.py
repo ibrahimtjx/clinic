@@ -270,7 +270,7 @@ def list_appointments(
     patient_id: int | None = None,
     include_non_blocking: bool = True,
     waiting_only: bool = False,
-    limit: int = Query(2000, le=5000),
+    limit: int = Query(2000, ge=1, le=5000),
 ) -> list[AppointmentOut]:
     q = select(Appointment).where(Appointment.deleted_at.is_(None))
     own = visible_doctor_ids(db, p)
@@ -318,8 +318,13 @@ def find_free_slots(
     end = to_date or start + timedelta(days=30)
     if (end - start).days > 120:
         raise _err("range_too_long")
-    ids = [int(x) for x in doctor_ids.split(",")] if doctor_ids else None
-    days = {int(x) for x in weekdays.split(",")} if weekdays else None
+    # Lists from the address bar: anything that is not a number is ignored, as in other searches.
+    ids = [int(x) for x in doctor_ids.split(",") if x.strip().isdigit()] if doctor_ids else None
+    days = (
+        {int(x) for x in weekdays.split(",") if x.strip().isdigit() and int(x) <= 6}
+        if weekdays
+        else None
+    )
     slots = scheduling.free_slots(
         db,
         scheduling.load_doctors(db, ids),

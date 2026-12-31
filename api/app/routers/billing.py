@@ -446,7 +446,7 @@ def list_quotations(
     p: Principal = QView,
     patient_id: int | None = None,
     status_: str | None = Query(None, alias="status"),
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[QuotationOut]:
     q = select(Quotation).where(Quotation.deleted_at.is_(None))
     if (mine := scoped_doctor(db, p)) is not None:
@@ -714,7 +714,7 @@ def list_payment_orders(
     p: CurrentUser,
     patient_id: int | None = None,
     status_: str | None = Query(None, alias="status"),
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[PaymentOrderOut]:
     # Reception sees the inbox (payment.collect); doctors and billing staff see orders (quotation.view).
     if not (p.can("quotation.view") or p.can("payment.collect")):

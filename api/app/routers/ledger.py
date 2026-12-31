@@ -585,7 +585,7 @@ def list_invoices(
     date_from: datetime | None = None,
     date_to: datetime | None = None,
     unpaid: bool = False,
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[InvoiceOut]:
     stmt = select(Invoice)
     if (mine := scoped_doctor(db, p)) is not None:
@@ -756,7 +756,7 @@ def list_credit_notes(
     db: DbSession,
     _: Principal = IView,
     patient_id: int | None = None,
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[CreditNoteBrief]:
     stmt = select(CreditNote)
     if patient_id:
@@ -789,7 +789,7 @@ def list_receipts(
     p: Principal = Depends(require()),
     patient_id: int | None = None,
     kind: str | None = None,
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[ReceiptOut]:
     _can_see_money(p)
     stmt = select(Receipt)
@@ -1048,7 +1048,7 @@ def list_closings(
     db: DbSession,
     p: Principal = Depends(require()),
     user_id: int | None = None,
-    limit: int = Query(100, le=500),
+    limit: int = Query(100, ge=1, le=500),
 ) -> list[ClosingOut]:
     stmt = select(CashClosing)
     if not p.can("cashbox.close"):

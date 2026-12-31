@@ -608,7 +608,8 @@
     "unknown_account": "The account does not exist or is switched off.",
     "unknown_lab_test": "One of the tests is not in the list.",
     "invalid_credentials_left": "Wrong username or password. {{left}} more tries before the account locks for a while.",
-    "account_disabled": "This account is switched off. Ask the admin to switch it back on."
+    "account_disabled": "This account is switched off. Ask the admin to switch it back on.",
+    "invalid_date": "That date is not valid. Check the year."
   },
   "weekdays": [
     "Sunday",

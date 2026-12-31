@@ -260,7 +260,7 @@ def list_entries(
     account_id: int | None = None,
     source: str | None = None,
     q: str | None = Query(None, max_length=100),
-    limit: int = Query(200, le=1000),
+    limit: int = Query(200, ge=1, le=1000),
 ) -> list[EntryOut]:
     _sync(db)
     stmt = select(JournalEntry)
@@ -488,7 +488,7 @@ def list_expenses(
     date_from: date | None = None,
     date_to: date | None = None,
     account_id: int | None = None,
-    limit: int = Query(500, le=2000),
+    limit: int = Query(500, ge=1, le=2000),
 ) -> list[ExpenseOut]:
     stmt = select(Expense)
     if date_from:
