@@ -55,4 +55,6 @@ what changed in the 1.0 round of checks.
 
 - **Windows server:** run the new installer over the old one; the data is kept.
 - **Mac server:** run `Install Clinic Server.command` from the new download; the data is kept.
-- **Desktop app:** the clinic PCs update themselves from the server, or install the new version.
+- **Desktop app:** install the new version on each PC over the old one; the server address and
+  printers are kept. (Automatic updates from the server need signed update files, see
+  `docs/desktop.md`; they are not set up yet.)
