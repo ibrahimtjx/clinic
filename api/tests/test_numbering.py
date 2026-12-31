@@ -70,3 +70,16 @@ def test_concurrent_allocation_has_no_gaps_or_duplicates(engine):
     with eng.begin() as c:
         c.execute(text("DELETE FROM number_sequences WHERE doc_type = :d"), {"d": doc})
     eng.dispose()
+
+
+def test_new_year_starts_at_one(db, monkeypatch):
+    """1.0: on 1 January the invoice numbers start again at 000001 with the new year, and the
+    previous year's numbers stay as they were."""
+    year = numbering.current_year(db)
+    assert numbering.allocate(db, "invoice") == f"INV-{year}-000001"
+    assert numbering.allocate(db, "invoice") == f"INV-{year}-000002"
+    monkeypatch.setattr(numbering, "current_year", lambda _db: year + 1)
+    assert numbering.allocate(db, "invoice") == f"INV-{year + 1}-000001"
+    assert numbering.allocate(db, "invoice") == f"INV-{year + 1}-000002"
+    monkeypatch.setattr(numbering, "current_year", lambda _db: year)
+    assert numbering.allocate(db, "invoice") == f"INV-{year}-000003"
