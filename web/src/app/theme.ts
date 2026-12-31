@@ -100,6 +100,9 @@ export function buildTheme(lang: 'ar' | 'en', font: FontKey = 'plex'): MantineTh
       Modal: { defaultProps: { centered: true, radius: 'md' } },
       Table: { defaultProps: { verticalSpacing: 'sm', highlightOnHover: true } },
       Tooltip: { defaultProps: { withArrow: true, openDelay: 300 } },
+      // Clicking the chosen option again must not empty the field (a required doctor vanished
+      // and Save greyed out with no reason). Fields that may be empty have the clear (x) button.
+      Select: { defaultProps: { allowDeselect: false } },
     },
   });
 }

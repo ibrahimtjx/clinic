@@ -203,7 +203,15 @@ if [ -z "$(compose ps -q proxy 2>/dev/null)" ]; then
 fi
 say "Building and starting the clinic system (the first time takes several minutes)…"
 [ "$BUILD" = 1 ] && compose build
-compose up -d --wait
+if ! out="$(compose up -d --wait 2>&1)"; then
+  printf '%s\n' "$out" >&2
+  # A program the port check above could not see (one listening only on another local address).
+  case "$out" in
+    *"address already in use"*|*"port is already allocated"*)
+      die "another program on this Mac is using port 80 or 443, which the clinic system needs. Stop that program (and stop it starting with the Mac), then run this again." ;;
+  esac
+  die "the clinic system did not start (the messages above say why). Run this again; if it still fails, send a photo of this window."
+fi
 info "Running."
 
 # ---- 6. The first admin (and demo data if wanted)
