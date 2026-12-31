@@ -14,6 +14,7 @@ import { printDoc } from '../lib/print';
 import type { Account, Invoice, Receipt } from './ledgerTypes';
 import { paymentRow, PaymentRows, rowsTotal, toPayments } from './PaymentRows';
 import type { BillingDoc } from './types';
+import { newRequestKey } from '../lib/requestKey';
 
 /** Print a document page: silently in the desktop app, via the preview in a browser. */
 export const openPrint = (path: string) => void printDoc(path);
@@ -50,6 +51,7 @@ function CollectForm({ order: initial, onClose }: { order: BillingDoc; onClose: 
   const [rows, setRows] = useState(() => [paymentRow('cash', dueOf(initial))]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [requestKey] = useState(newRequestKey);
   const [error, setError] = useState<string | null>(null);
   const [changed, setChanged] = useState(false);
   const [done, setDone] = useState<{ invoice: Invoice | null; receipt: Receipt | null; remaining: string } | null>(null);
@@ -66,7 +68,7 @@ function CollectForm({ order: initial, onClose }: { order: BillingDoc; onClose: 
     try {
       const res = await api<{ invoice: Invoice | null; receipt: Receipt | null; remaining: string }>(`/payment-orders/${order.id}/collect`, {
         method: 'POST',
-        body: { version: order.version, expected_patient_share: order.patient_share, payments: toPayments(rows), note },
+        body: { version: order.version, expected_patient_share: order.patient_share, payments: toPayments(rows), note, request_key: requestKey },
       });
       setDone(res);
       void qc.invalidateQueries({ queryKey: ['billing'] });

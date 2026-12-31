@@ -17,6 +17,7 @@ import type { CreditNote, Invoice } from './ledgerTypes';
 import { PayBalanceModal } from './AccountPanel';
 import { WhatsAppInvoiceButton } from './WhatsAppInvoice';
 import { paymentRow, PaymentRows, rowsTotal, toPayments } from './PaymentRows';
+import { newRequestKey } from '../lib/requestKey';
 
 /** A final invoice: read-only forever; corrections only by credit note (SPEC 10.6). */
 export function InvoicePage() {
@@ -248,6 +249,7 @@ function CreditNoteModal({ invoice, onClose }: { invoice: Invoice; onClose: () =
   const [mode, setMode] = useState<'refund' | 'deposit'>('refund');
   const [rows, setRows] = useState(() => [paymentRow('cash')]);
   const [busy, setBusy] = useState(false);
+  const [requestKey] = useState(newRequestKey);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<CreditNote | null>(null);
 
@@ -276,6 +278,7 @@ function CreditNoteModal({ invoice, onClose }: { invoice: Invoice; onClose: () =
       reason,
       lines,
       refund: needsRefund ? (mode === 'deposit' ? { to_deposit: true } : { payments: toPayments(rows) }) : null,
+      request_key: requestKey,
     };
     try {
       const cn = await api<CreditNote>(`/invoices/${invoice.id}/credit-notes`, { method: 'POST', body });

@@ -51,7 +51,7 @@ export function AuditTab() {
   // Names only (the manager may read the audit log but not the users' accounts), leavers included.
   const users = useQuery({
     queryKey: ['users', 'directory', 'all'],
-    queryFn: () => api<{ id: number; username: string; full_name_ar: string; full_name_en: string }[]>('/users/directory?include_inactive=true'),
+    queryFn: () => api<{ id: number; full_name_ar: string; full_name_en: string }[]>('/users/directory?include_inactive=true'),
   });
   const [filters, setFilters] = useState<AuditFilters>({});
   const [open, setOpen] = useState<number | null>(null);
@@ -71,7 +71,7 @@ export function AuditTab() {
           <Select label={t('audit.action')} data={ACTIONS.map((v) => ({ value: v, label: t(`audit.actions.${v}`, { defaultValue: v }) }))} value={filters.action ?? null} onChange={(v) => setFilters((filters) => ({ ...filters, action: v ?? undefined }))} clearable />
           <Select
             label={t('audit.user')}
-            data={(users.data ?? []).map((u) => ({ value: String(u.id), label: displayName(u, lang) }))}
+            data={(users.data ?? []).map((u) => ({ value: String(u.id), label: displayName({ ...u, username: String(u.id) }, lang) }))}
             value={filters.user_id ? String(filters.user_id) : null}
             onChange={(v) => setFilters((filters) => ({ ...filters, user_id: v ? Number(v) : undefined }))}
             clearable

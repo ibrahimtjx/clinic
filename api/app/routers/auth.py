@@ -142,7 +142,11 @@ def _authenticate(db: Session, request: Request, username: str, secret: str, met
             pin_locked_until=now + window if locked else None,
         )
         log_event(
-            db, "login_failed", "users", user.id, new={"method": method, "locked": locked},
+            db,
+            "login_failed",
+            "users",
+            user.id,
+            new={"method": method, "locked": locked},
             user_id=user.id,
         )
         db.commit()

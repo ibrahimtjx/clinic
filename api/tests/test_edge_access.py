@@ -24,6 +24,7 @@ OPEN_TO_ANY_USER = {
     ("GET", "/reports"),
     ("GET", "/payment-orders/waiting-count"),
     ("GET", "/system/warnings"),  # empty for everyone but administrators
+    ("GET", "/system/setup"),  # the first-day checklist: empty for everyone but administrators
 }
 PUBLIC = {
     ("POST", "/auth/logout"),  # signing out twice is harmless
