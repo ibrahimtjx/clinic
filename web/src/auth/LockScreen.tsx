@@ -1,4 +1,4 @@
-import { Alert, Anchor, Avatar, Box, Button, Card, Center, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Avatar, Box, Button, Card, Center, Stack, Text, TextInput, Title } from '@mantine/core';
 import { IconAlertCircle, IconLock } from '@tabler/icons-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,8 @@ import { usePrefs } from '../app/preferences';
 import { errorMessage } from '../lib/errors';
 import { displayName, useAuth } from './AuthProvider';
 import classes from './LockScreen.module.css';
+import { onlyDigits } from '../lib/digits';
+import { SecretInput } from '../components/SecretInput';
 
 type Mode = 'pin' | 'password';
 
@@ -97,11 +99,11 @@ export function LockScreen() {
 
               {mode === 'pin' ? (
                 <>
-                  <PasswordInput
+                  <SecretInput
                     w="100%"
                     label={t('lock.enterPin')}
                     value={pin}
-                    onChange={(e) => setPin(e.currentTarget.value.replace(/\D/g, '').slice(0, 6))}
+                    onChange={(e) => setPin(onlyDigits(e.currentTarget.value, 6))}
                     inputMode="numeric"
                     autoComplete="off"
                     autoFocus={!switching}
@@ -115,7 +117,7 @@ export function LockScreen() {
                 </>
               ) : (
                 <>
-                  <PasswordInput w="100%" label={t('auth.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoFocus={!switching} data-testid="lock-password" />
+                  <SecretInput w="100%" label={t('auth.password')} value={password} onChange={(e) => setPassword(e.currentTarget.value)} autoFocus={!switching} data-testid="lock-password" />
                   <Button type="submit" fullWidth loading={busy}>
                     {switching ? t('auth.signIn') : t('lock.unlock')}
                   </Button>

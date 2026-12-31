@@ -129,7 +129,7 @@ def test_deactivate_and_activate(client, admin, make_user):
     assert client.post(f"/users/{u.id}/deactivate").json()["is_active"] is False
     assert (
         client.post("/auth/login", json={"username": "amal", "password": PASSWORD}).status_code
-        == 401
+        == 403
     )
     assert client.post(f"/users/{u.id}/activate").json()["is_active"] is True
     assert len(client.get("/users").json()) == 2

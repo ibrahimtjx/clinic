@@ -121,14 +121,19 @@ def _authenticate(db: Session, request: Request, username: str, secret: str, met
         verify_secret(secret, None)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail={"code": "pin_not_set"})
 
-    if not user.is_active or not verify_secret(secret, hashed):
-        failed = user.failed_logins + 1
+    if not verify_secret(secret, hashed):
+        # Mistakes count only within the lockout period: two typos a day used to add up over
+        # the week until the account locked.
+        window = timedelta(minutes=sec.lockout_minutes)
+        recent = user.last_failed_login_at is not None and user.last_failed_login_at > now - window
+        failed = (user.failed_logins if recent else 0) + 1
         locked = failed >= sec.lockout_attempts
         _set_counters(
             db,
             user,
             failed_logins=0 if locked else failed,
-            locked_until=now + timedelta(minutes=sec.lockout_minutes) if locked else None,
+            last_failed_login_at=now,
+            locked_until=now + window if locked else None,
         )
         log_event(
             db,
@@ -144,10 +149,22 @@ def _authenticate(db: Session, request: Request, username: str, secret: str, met
                 status.HTTP_423_LOCKED,
                 detail={"code": "account_locked", "until": user.locked_until.isoformat()},
             )
+        left = sec.lockout_attempts - failed
+        if left <= 2:  # warn before the account locks
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                detail={"code": "invalid_credentials_left", "left": left},
+            )
         raise invalid
 
+    if not user.is_active:
+        # The right password for a switched-off account: say so, rather than "wrong password".
+        log_event(db, "login_blocked", "users", user.id, new={"method": method}, user_id=user.id)
+        db.commit()
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail={"code": "account_disabled"})
+
     if user.failed_logins or user.locked_until:
-        _set_counters(db, user, failed_logins=0, locked_until=None)
+        _set_counters(db, user, failed_logins=0, locked_until=None, last_failed_login_at=None)
     return user
 
 

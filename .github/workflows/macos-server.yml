@@ -22,6 +22,9 @@ jobs:
             echo "::error::Write \${NAME} before a non-ASCII character (macOS bash 3.2)"; exit 1
           fi
           docker run --rm -v "$PWD/macos:/m:ro" bash:3.2 sh -c 'for f in /m/install.sh /m/clinic; do bash -n "$f" || exit 1; done'
+      - name: Ports 80 and 443 are free on this runner
+        # The installer stops if they are taken; name the program in the log when that happens.
+        run: sudo ss -ltnp '( sport = :80 or sport = :443 )'
       - name: First install
         env:
           CLINIC_HOME: ${{ runner.temp }}/ClinicServer

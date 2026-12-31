@@ -163,10 +163,13 @@ extra="localhost $(local_ips)"; extra="${extra% }"
 http_extra=""; for h in $extra; do http_extra="$http_extra http://$h"; done
 set_env EXTRA_HOSTS "$extra"; set_env EXTRA_HTTP_HOSTS "${http_extra# }"
 ip="$(primary_ip)"; set_env DEFAULT_SNI "${ip:-localhost}"
-if [ -z "$(compose ps -q proxy 2>/dev/null)" ] && command -v lsof >/dev/null 2>&1; then
+if [ -z "$(compose ps -q proxy 2>/dev/null)" ]; then
   for port in 80 443; do
     owner="$(lsof -nP -iTCP:$port -sTCP:LISTEN 2>/dev/null | awk 'NR==2{print $1}' || true)"
-    [ -z "$owner" ] || die "port $port is already used by '$owner'. Stop that program (and stop it starting with the Mac), then run this again."
+    # lsof cannot see programs running as the system (a built-in web server, another proxy):
+    # also try to connect, which works whoever owns the port.
+    if [ -z "$owner" ] && (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then owner="another program"; fi
+    [ -z "$owner" ] || die "port $port is already used by ${owner}. The clinic system needs ports 80 and 443: stop that program (and stop it starting with the Mac), then run this again."
   done
 fi
 say "Building and starting the clinic system (the first time takes several minutes)…"

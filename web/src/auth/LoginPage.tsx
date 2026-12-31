@@ -1,4 +1,4 @@
-import { Alert, Anchor, Button, Group, PasswordInput, Popover, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Anchor, Button, Group, Popover, Stack, Text, TextInput } from '@mantine/core';
 import { IconAlertCircle, IconDeviceDesktop, IconLogin } from '@tabler/icons-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { getMachineName, setMachineName } from '../lib/api';
 import { errorMessage } from '../lib/errors';
 import { AuthLayout } from './AuthLayout';
 import { useAuth } from './AuthProvider';
+import { SecretInput } from '../components/SecretInput';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -19,6 +20,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -53,13 +55,15 @@ export function LoginPage() {
             label={t('auth.username')}
             value={username}
             onChange={(e) => setUsername(e.currentTarget.value)}
+            description={/[\u0600-\u06FF]/.test(username) ? <Text span size="xs" c="orange.8" data-testid="username-arabic">{t('auth.arabicKeyboardUser')}</Text> : undefined}
+            inputWrapperOrder={['label', 'input', 'description', 'error']}
             autoComplete="username"
             dir="ltr"
             autoFocus
             required
             name="username"
           />
-          <PasswordInput
+          <SecretInput
             label={t('auth.password')}
             value={password}
             onChange={(e) => setPassword(e.currentTarget.value)}
@@ -70,6 +74,14 @@ export function LoginPage() {
           <Button type="submit" loading={busy} disabled={conn.state === 'offline'} leftSection={<IconLogin size={18} />} fullWidth mt="xs">
             {t('auth.signIn')}
           </Button>
+          <Anchor component="button" type="button" size="sm" ta="center" onClick={() => setForgot((f) => !f)} data-testid="forgot-password">
+            {t('auth.forgot')}
+          </Anchor>
+          {forgot && (
+            <Text size="sm" c="dimmed" data-testid="forgot-help">
+              {t('auth.forgotHelp')}
+            </Text>
+          )}
           <DeviceName />
         </Stack>
       </form>

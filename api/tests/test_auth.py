@@ -73,10 +73,51 @@ def test_inactive_user_cannot_sign_in(client, make_user, db):
     user = make_user("amal", ["reception"])
     user.is_active = False
     db.commit()
+    # The right password: told the account is switched off, not "wrong password".
+    res = client.post("/auth/login", json={"username": "amal", "password": PASSWORD})
+    assert res.status_code == 403 and res.json()["detail"]["code"] == "account_disabled"
+    # A wrong one is still just wrong.
+    res = client.post("/auth/login", json={"username": "amal", "password": "not-the-password"})
+    assert res.status_code == 401
+
+
+def test_warns_before_the_account_locks(client, make_user):
+    make_user("huda", ["reception"])
+    codes = []
+    for _ in range(4):
+        res = client.post("/auth/login", json={"username": "huda", "password": "wrong-password"})
+        codes.append((res.json()["detail"]["code"], res.json()["detail"].get("left")))
+    assert codes == [
+        ("invalid_credentials", None),
+        ("invalid_credentials", None),
+        ("invalid_credentials_left", 2),
+        ("invalid_credentials_left", 1),
+    ]
+    # Unknown usernames give nothing away.
+    res = client.post("/auth/login", json={"username": "nobody", "password": "wrong-password"})
+    assert res.json()["detail"] == {"code": "invalid_credentials"}
+
+
+def test_old_mistakes_are_forgotten(client, make_user, db):
+    """Mistakes older than the lockout period do not add up (two typos a day for a week)."""
+    user = make_user("mona", ["reception"])
+    for _ in range(4):
+        client.post("/auth/login", json={"username": "mona", "password": "wrong-password"})
+    db.refresh(user)
+    assert user.failed_logins == 4
+    user.last_failed_login_at = db.scalar(select(func.now())) - timedelta(minutes=16)
+    db.commit()
+    res = client.post("/auth/login", json={"username": "mona", "password": "wrong-password"})
+    assert res.json()["detail"] == {"code": "invalid_credentials"}  # counted from 1 again
+    db.refresh(user)
+    assert user.failed_logins == 1 and user.locked_until is None
+    # Signing in correctly clears the count.
     assert (
-        client.post("/auth/login", json={"username": "amal", "password": PASSWORD}).status_code
-        == 401
+        client.post("/auth/login", json={"username": "mona", "password": PASSWORD}).status_code
+        == 200
     )
+    db.refresh(user)
+    assert user.failed_logins == 0 and user.last_failed_login_at is None
 
 
 def test_me_requires_token(client):
