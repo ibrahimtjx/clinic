@@ -5,7 +5,7 @@
   Downloads: PostgreSQL 16 (EnterpriseDB binaries), Python 3.12 embeddable, Caddy, WinSW.
 #>
 param(
-  [string]$Version = '0.11.0',
+  [string]$Version = '1.0.0',
   [string]$Out = (Join-Path $PSScriptRoot 'out')
 )
 $ErrorActionPreference = 'Stop'
