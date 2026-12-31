@@ -609,7 +609,11 @@
     "unknown_lab_test": "One of the tests is not in the list.",
     "invalid_credentials_left": "Wrong username or password. {{left}} more tries before the account locks for a while.",
     "account_disabled": "This account is switched off. Ask the admin to switch it back on.",
-    "invalid_date": "That date is not valid. Check the year."
+    "invalid_date": "That date is not valid. Check the year.",
+    "invalid_pin": "Wrong PIN.",
+    "invalid_pin_left": "Wrong PIN. {{left}} more tries, then the PIN is switched off for a while and you sign in with your password.",
+    "pin_locked_until": "The PIN is switched off until {{time}} after wrong tries. Sign in with your password.",
+    "pin_locked": "The PIN is switched off for a while. Sign in with your password."
   },
   "weekdays": [
     "Sunday",

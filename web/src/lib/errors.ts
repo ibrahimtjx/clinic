@@ -9,6 +9,9 @@ export function errorMessage(t: TFunction, err: unknown, lang: 'ar' | 'en' = 'ar
     if (err.code === 'account_locked' && typeof err.detail?.until === 'string') {
       return t('errors.account_locked_until', { time: formatTime(err.detail.until, lang) });
     }
+    if (err.code === 'pin_locked' && typeof err.detail?.until === 'string') {
+      return t('errors.pin_locked_until', { time: formatTime(err.detail.until, lang) });
+    }
     if (err.code === 'stale_record') {
       return t('errors.stale_record', { name: (err.detail?.updated_by as string) ?? t('errors.someone') });
     }

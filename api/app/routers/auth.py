@@ -121,10 +121,47 @@ def _authenticate(db: Session, request: Request, username: str, secret: str, met
         verify_secret(secret, None)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail={"code": "pin_not_set"})
 
+    window = timedelta(minutes=sec.lockout_minutes)
+    if method == "pin" and user.pin_locked_until and user.pin_locked_until > now:
+        verify_secret(secret, None)
+        raise HTTPException(
+            status.HTTP_423_LOCKED,
+            detail={"code": "pin_locked", "until": user.pin_locked_until.isoformat()},
+        )
+
+    if method == "pin" and not verify_secret(secret, hashed):
+        # Too many wrong PINs switch off the PIN for the lockout period; the password still works.
+        recent = user.last_failed_login_at is not None and user.last_failed_login_at > now - window
+        failed = (user.pin_failed_logins if recent else 0) + 1
+        locked = failed >= sec.lockout_attempts
+        _set_counters(
+            db,
+            user,
+            pin_failed_logins=0 if locked else failed,
+            last_failed_login_at=now,
+            pin_locked_until=now + window if locked else None,
+        )
+        log_event(
+            db, "login_failed", "users", user.id, new={"method": method, "locked": locked},
+            user_id=user.id,
+        )
+        db.commit()
+        if locked:
+            raise HTTPException(
+                status.HTTP_423_LOCKED,
+                detail={"code": "pin_locked", "until": user.pin_locked_until.isoformat()},
+            )
+        left = sec.lockout_attempts - failed
+        if left <= 2:
+            raise HTTPException(
+                status.HTTP_401_UNAUTHORIZED,
+                detail={"code": "invalid_pin_left", "left": left},
+            )
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail={"code": "invalid_pin"})
+
     if not verify_secret(secret, hashed):
         # Mistakes count only within the lockout period: two typos a day used to add up over
         # the week until the account locked.
-        window = timedelta(minutes=sec.lockout_minutes)
         recent = user.last_failed_login_at is not None and user.last_failed_login_at > now - window
         failed = (user.failed_logins if recent else 0) + 1
         locked = failed >= sec.lockout_attempts
@@ -163,8 +200,16 @@ def _authenticate(db: Session, request: Request, username: str, secret: str, met
         db.commit()
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail={"code": "account_disabled"})
 
-    if user.failed_logins or user.locked_until:
-        _set_counters(db, user, failed_logins=0, locked_until=None, last_failed_login_at=None)
+    if user.failed_logins or user.locked_until or user.pin_failed_logins or user.pin_locked_until:
+        _set_counters(
+            db,
+            user,
+            failed_logins=0,
+            locked_until=None,
+            last_failed_login_at=None,
+            pin_failed_logins=0,
+            pin_locked_until=None,
+        )
     return user
 
 

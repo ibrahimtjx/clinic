@@ -109,6 +109,8 @@ def reset_password(args) -> int:
         user.must_change_password = True
         user.failed_logins = 0
         user.locked_until = None
+        user.pin_failed_logins = 0
+        user.pin_locked_until = None
         user.is_active = True
         _revoke_sessions(db, user.id, "password_reset")
         log_event(db, "reset_password_cli", "users", user.id)

@@ -85,3 +85,19 @@ test('reception sees only their own Appearance in settings, and the font size ap
   await page.getByTestId('font-size').getByText('عادي').click();
   await expect.poll(() => page.evaluate(() => document.documentElement.style.fontSize)).toBe('');
 });
+
+test('five wrong PINs switch to the password, which still works', async ({ page }) => {
+  await signIn(page, 'manager');
+  await page.keyboard.press('Control+l');
+  await expect(page.getByTestId('lock-screen')).toBeVisible();
+  for (let i = 0; i < 5; i++) {
+    await page.getByTestId('lock-pin').fill('9137');
+    await page.getByTestId('lock-pin').press('Enter');
+    await expect(page.getByTestId('lock-error')).toBeVisible();
+  }
+  await expect(page.getByTestId('lock-error')).toContainText(/كلمة المرور|password/);
+  await expect(page.getByTestId('lock-password')).toBeVisible();
+  await page.getByTestId('lock-password').fill(DEV_PASSWORD);
+  await page.getByTestId('lock-password').press('Enter');
+  await expect(page.getByTestId('lock-screen')).toBeHidden();
+});

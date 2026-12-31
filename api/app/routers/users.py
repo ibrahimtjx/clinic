@@ -158,6 +158,8 @@ def reset_password(
     user.must_change_password = True
     user.failed_logins = 0
     user.locked_until = None
+    user.pin_failed_logins = 0
+    user.pin_locked_until = None
     user.updated_by = p.user.id
     _revoke_sessions(db, user.id, "password_reset")
     db.commit()
@@ -169,6 +171,8 @@ def unlock_user(user_id: int, db: DbSession, p: Principal = Admin) -> UserOut:
     user = _get(db, user_id)
     user.failed_logins = 0
     user.locked_until = None
+    user.pin_failed_logins = 0
+    user.pin_locked_until = None
     log_event(db, "unlock", "users", user.id)
     db.commit()
     return _out(db, user)

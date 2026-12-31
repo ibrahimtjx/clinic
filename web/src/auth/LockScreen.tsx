@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePrefs } from '../app/preferences';
+import { ApiError } from '../lib/api';
 import { errorMessage } from '../lib/errors';
 import { displayName, useAuth } from './AuthProvider';
 import classes from './LockScreen.module.css';
@@ -46,6 +47,8 @@ export function LockScreen() {
       setError(errorMessage(t, err, lang));
       setPin('');
       setPassword('');
+      // Too many wrong PINs: the PIN is off for a while, the password still works.
+      if (err instanceof ApiError && err.code === 'pin_locked') setMode('password');
     } finally {
       setBusy(false);
     }

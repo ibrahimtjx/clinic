@@ -53,13 +53,39 @@ def test_lockout_after_five_failures_for_fifteen_minutes(client, make_user, db):
     assert actions.count("login_failed") == 5 and "login_blocked" in actions
 
 
-def test_failed_pins_count_toward_lockout(client, make_user):
+def test_wrong_pins_lock_only_the_pin(client, make_user):
+    """A PIN fumbled at the lock screen switches the PIN off for a while; the password still
+    works (1.0: it used to lock the whole account)."""
     make_user("amal", ["reception"])
-    for _ in range(4):
+    codes = [
+        client.post("/auth/pin-login", json={"username": "amal", "pin": "0000"}).json()["detail"]
+        for _ in range(5)
+    ]
+    assert [c["code"] for c in codes] == [
+        "invalid_pin",
+        "invalid_pin",
+        "invalid_pin_left",
+        "invalid_pin_left",
+        "pin_locked",
+    ]
+    assert codes[3]["left"] == 1
+    # Even the right PIN is refused now...
+    res = client.post("/auth/pin-login", json={"username": "amal", "pin": PIN})
+    assert res.status_code == 423 and res.json()["detail"]["code"] == "pin_locked"
+    # ...but the password works, and signing in turns the PIN back on.
+    login(client, "amal")
+    assert client.post("/auth/pin-login", json={"username": "amal", "pin": PIN}).status_code == 200
+
+
+def test_admin_unlock_clears_a_locked_pin(client, make_user, db):
+    target = make_user("amal", ["reception"])
+    for _ in range(5):
         client.post("/auth/pin-login", json={"username": "amal", "pin": "0000"})
-    assert (
-        client.post("/auth/pin-login", json={"username": "amal", "pin": "0000"}).status_code == 423
-    )
+    make_user("boss", ["admin"])
+    login(client, "boss")
+    assert client.post(f"/users/{target.id}/unlock").status_code == 200
+    client.headers.pop("Authorization")
+    assert client.post("/auth/pin-login", json={"username": "amal", "pin": PIN}).status_code == 200
 
 
 def test_lock_expires(client, make_user, db):
