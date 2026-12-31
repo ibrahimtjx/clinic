@@ -73,7 +73,7 @@
   },
   "home": {
     "welcome": "Welcome,",
-    "hint": "This is the welcome page of the program. It can show any information you would like here: tell us what you want to see, or request a feature.",
+    "hint": "Search for a patient, appointment or invoice in the box at the top, or press {{mod}}+K.",
     "serverTime": "Server time",
     "version": "Version"
   },
