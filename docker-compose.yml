@@ -89,6 +89,8 @@ services:
       REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-}
       MONITOR_PASSWORD: ${MONITOR_PASSWORD:-}
       BACKUP_TIME: ${BACKUP_TIME:-0200}
+      BACKUP_MARKER: ${BACKUP_MARKER:-0}   # 1: write only where the installer left .clinic-backup
+      BACKUP_DIR_HOST: ${BACKUP_DIR:-./backups}
       OPS_INTERVAL: ${OPS_INTERVAL:-60}
       TZ: Asia/Riyadh
     volumes:

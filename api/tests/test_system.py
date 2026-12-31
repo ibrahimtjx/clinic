@@ -76,3 +76,17 @@ def test_access(client, make_user, db):
     login(client, "amal")
     assert client.get("/system/health").status_code == 403
     assert client.get("/system/warnings").json() == {"warnings": []}
+
+
+def test_unplugged_backup_drive_has_its_own_warning(client, admin, db):
+    """The backup service stops when the backup folder's mark is missing; admins are told in their
+    language that the drive is not connected (not the service's English text)."""
+    now = db.scalar(select(func.now()))
+    _node(
+        db,
+        last_error="the backup drive is not connected: E:\\clinic-backups is missing its .clinic-backup file.",
+        last_error_at=now - timedelta(minutes=1),
+    )
+    w = client.get("/system/warnings").json()["warnings"]
+    assert [x["code"] for x in w] == ["backup_drive_missing"]
+    assert w[0]["params"] == {"node": "server-1"}

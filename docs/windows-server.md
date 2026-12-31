@@ -69,6 +69,10 @@ clinic-ops decrypt FILE.enc FILE
 
 `restore-pitr` keeps the previous database folder next to the new one (`pgdata-before-restore-…`).
 
+The installer leaves a small `.clinic-backup` file in the backup folder. Backups are written only
+where that file is: with the backup drive unplugged (or another drive on its letter) they stop, and
+admins see "the backup drive is not connected" until it is back. Backups then resume by themselves.
+
 ## Forgotten password
 
 Any administrator can reset another person's password in Settings → Users. If the only administrator

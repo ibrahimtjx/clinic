@@ -116,7 +116,10 @@ def health(db: Session) -> dict:
             if pct is not None and pct < DISK_LIMIT:
                 warn(f"{kind}_low", "danger", node=n["node"], pct=round(pct * 100))
         if n["last_error"] and n["last_error_at"] and now - n["last_error_at"] < timedelta(hours=1):
-            warn("ops_error", "danger", node=n["node"], message=n["last_error"])
+            if n["last_error"].startswith("the backup drive is not connected"):
+                warn("backup_drive_missing", "danger", node=n["node"])  # its own words on screen
+            else:
+                warn("ops_error", "danger", node=n["node"], message=n["last_error"])
     return {
         "now": now,
         "role": "standby" if db.scalar(text("select pg_is_in_recovery()")) else "primary",

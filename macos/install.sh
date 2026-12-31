@@ -38,6 +38,7 @@ done
 
 say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 info() { printf '  %s\n' "$*"; }
+warn() { printf '  \033[33m%s\033[0m\n' "$*"; }
 die()  { printf '\n\033[31mStopped: %s\033[0m\n' "$*" >&2; exit 1; }
 ask() {  # ask "question" default -> answer (default when --yes)
   local a=""
@@ -101,6 +102,25 @@ cp "$HERE/clinic" "$HOME_DIR/clinic" && chmod +x "$HOME_DIR/clinic"
 FIRST=0
 if [ ! -f "$ENV_FILE" ]; then
   FIRST=1
+  # Data from an earlier install whose ClinicServer folder was deleted: Docker keeps it, and its
+  # database password is gone with the folder, so the new install could not open it ("password
+  # authentication failed"). Set it aside, never delete it.
+  leftover=""
+  for v in clinic_pg_data clinic_patient_files; do docker volume inspect "$v" >/dev/null 2>&1 && leftover="$leftover $v"; done
+  if [ -n "$leftover" ]; then
+    stamp="old-$(date +%Y%m%d-%H%M%S)"
+    if [ "$YES" = 0 ] && ! yesno "Found data from an earlier install of the clinic system on this Mac, without its settings. Set it aside in $HOME_DIR/${stamp} and start fresh?" "y"; then
+      die "cancelled: the earlier data is untouched"
+    fi
+    docker compose -p clinic down >/dev/null 2>&1 || true
+    mkdir -p "$HOME_DIR/$stamp"
+    for v in $leftover; do
+      docker run --rm -v "$v":/v:ro -v "$HOME_DIR/$stamp":/o alpine tar czf "/o/$v.tgz" -C /v . \
+        || die "could not save the earlier data ($v); nothing was removed"
+    done
+    for v in $leftover clinic_wal_staging; do docker volume rm "$v" >/dev/null 2>&1 || true; done
+    info "Earlier data saved in $HOME_DIR/$stamp (${leftover# })."
+  fi
   say "First install: a few questions (press Enter for the suggestion)."
   host="$(scutil --get LocalHostName 2>/dev/null || hostname -s)"
   default_name="${host}.local"
@@ -133,6 +153,15 @@ if [ ! -f "$KEY_FILE" ]; then
 fi
 # shellcheck disable=SC1090
 set -a; . "$ENV_FILE"; set +a
+# Mark the backup folder, so backups stop (with a warning) rather than land on this Mac's own
+# disk when the backup drive is unplugged.
+if [ -d "$BACKUP_DIR" ]; then
+  touch "$BACKUP_DIR/.clinic-backup" 2>/dev/null \
+    || docker run --rm -v "$BACKUP_DIR":/b alpine touch /b/.clinic-backup >/dev/null
+  set_env BACKUP_MARKER 1; BACKUP_MARKER=1
+else
+  warn "The backup folder ${BACKUP_DIR} is not there: connect the backup drive. Backups wait until it is back."
+fi
 
 # ---- 4. A new, empty database (old data set aside, never deleted)
 if [ "$NEW_DB" = 1 ] && [ "$FIRST" = 0 ]; then

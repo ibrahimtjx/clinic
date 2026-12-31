@@ -74,6 +74,38 @@ jobs:
           curl -sf --cacert "$CLINIC_HOME/clinic-ca.crt" https://localhost/api/health
           ip=$(hostname -I | awk '{print $1}')
           if grep -q "$ip" "$CLINIC_HOME/.env"; then curl -sf --cacert "$CLINIC_HOME/clinic-ca.crt" "https://$ip/api/health"; fi
+      - name: Backup drive unplugged, then back
+        # The backup folder carries the installer's mark; without it backups stop and admins are
+        # warned, rather than the backups landing on the server's own disk.
+        env:
+          CLINIC_HOME: ${{ runner.temp }}/ClinicServer
+        run: |
+          set -e
+          . "$CLINIC_HOME/.env"
+          test -e "$BACKUP_DIR/.clinic-backup" && test "$BACKUP_MARKER" = 1
+          token=$(curl -sfk https://localhost/api/auth/login -H 'content-type: application/json' \
+            -d '{"username":"admin","password":"New-admin-2026"}' | jq -r .access_token)
+          warnings() { curl -sfk https://localhost/api/system/warnings -H "authorization: Bearer $token" | jq -r '[.warnings[].code] | join(" ")'; }
+          sudo mv "$BACKUP_DIR/.clinic-backup" "$RUNNER_TEMP/clinic-backup.away"
+          for i in $(seq 1 40); do warnings | grep -q backup_drive_missing && break; sleep 5; done
+          warnings | grep -q backup_drive_missing
+          sudo mv "$RUNNER_TEMP/clinic-backup.away" "$BACKUP_DIR/.clinic-backup"
+          for i in $(seq 1 40); do ! warnings | grep -q backup_drive_missing && break; sleep 5; done
+          ! warnings | grep -q backup_drive_missing
+          # A single server has no standby slot, so no "standby not connected" alarm.
+          ! warnings | grep -q standby_disconnected
+      - name: Install again after the ClinicServer folder was deleted
+        # Docker keeps the old database; its password went with the folder. It is set aside.
+        env:
+          CLINIC_HOME: ${{ runner.temp }}/ClinicServer
+          CLINIC_ADMIN_PASSWORD: Again-admin-2026
+        run: |
+          set -e
+          sudo rm -rf "$CLINIC_HOME"
+          ./macos/install.sh --yes --skip-mac-steps --no-demo
+          ls "$CLINIC_HOME"/old-*/clinic_pg_data.tgz
+          curl -sfk https://localhost/api/auth/login -H 'content-type: application/json' \
+            -d '{"username":"admin","password":"Again-admin-2026"}' | jq -e .access_token
       - name: Logs
         if: failure()
         run: docker compose --project-directory "${{ runner.temp }}/ClinicServer/app" --env-file "${{ runner.temp }}/ClinicServer/.env" logs --tail 100

@@ -98,6 +98,15 @@ Before the database is replaced, the old one and its patient files are saved in
 `~/ClinicServer/old-<date>`, and the old backups are moved into `old-<date>` in the backup folder.
 Nothing is deleted. You then choose a new admin password.
 
+## Backup drive
+
+The installer leaves a small `.clinic-backup` file in the backup folder. Backups are written only
+where that file is: with the backup drive unplugged they stop, and admins see "the backup drive is
+not connected" until it is back. Backups then resume by themselves. Keep the drive's name the same.
+
+If you delete `~/ClinicServer` and install again, the earlier database is not lost: the installer
+saves it in `~/ClinicServer/old-<date>` before starting fresh.
+
 ## Where things are
 
 Everything is in `~/ClinicServer` (your home folder → ClinicServer):

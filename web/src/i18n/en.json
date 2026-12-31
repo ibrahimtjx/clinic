@@ -1404,7 +1404,8 @@
       "node_silent": "{{node}} has not reported since {{at}}.",
       "disk_low": "Only {{pct}}% disk space left on {{node}}.",
       "backup_low": "Only {{pct}}% space left on the backup drive of {{node}}.",
-      "ops_error": "{{node}}: {{message}}"
+      "ops_error": "{{node}}: {{message}}",
+      "backup_drive_missing": "The backup drive is not connected to {{node}}, so backups have stopped. Connect it; backups resume by themselves."
     }
   },
   "files": {

@@ -335,6 +335,27 @@ def follow_addresses(ips: list[str] | None = None, caddyfile: Path | None = None
     return True
 
 
+_drive_missing = False
+
+
+def backup_drive_ok() -> bool:
+    """The backup folder is the one the installer marked. Without the mark the backup drive is
+    unplugged, or another drive has its letter: writing would put the backups somewhere else."""
+    global _drive_missing
+    if cfg("BACKUP_MARKER") != "1" or (backup_dir() / ".clinic-backup").exists():
+        if _drive_missing:  # the warning goes as soon as the drive is back
+            log("backup drive connected again")
+            set_status("last_error = null")
+            _drive_missing = False
+        return True
+    _drive_missing = True
+    record_error(
+        f"the backup drive is not connected: {backup_dir()} is missing its .clinic-backup"
+        " file. Connect the backup drive; backups resume by themselves."
+    )
+    return False
+
+
 def run() -> None:
     log(f"ops started (backup folder {backup_dir()})")
     interval = int(cfg("OPS_INTERVAL", "60"))
@@ -347,7 +368,9 @@ def run() -> None:
                     service("start", "ClinicWeb")
             except Exception as e:  # noqa: BLE001
                 log(f"could not follow the server address: {e}")
-            if not key_ok():
+            if not backup_drive_ok():
+                pass  # recorded; WAL waits in staging until the drive is back
+            elif not key_ok():
                 record_error("no backup key file: backups are not written")
             else:
                 ship_wal()
@@ -461,8 +484,12 @@ def main(argv: list[str]) -> int:
         run()
     elif cmd == "backup-now":
         heartbeat()
+        if not backup_drive_ok():
+            return 1
         dump()
     elif cmd == "basebackup-now":
+        if not backup_drive_ok():
+            return 1
         basebackup()
     elif cmd == "restore-dump":
         restore_dump(argv[2])
