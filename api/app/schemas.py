@@ -95,6 +95,7 @@ class UserOut(ORM):
 
 class DirectoryEntry(ORM):
     id: int
+    username: str
     full_name_ar: str
     full_name_en: str
     roles: list[RoleRef]

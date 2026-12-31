@@ -70,15 +70,13 @@ def _out(db: Session, user: User) -> UserOut:
 
 
 @router.get("/directory", response_model=list[DirectoryEntry])
-def directory(db: DbSession, _: CurrentUser) -> list[User]:
-    """Active staff names, for pickers such as "assign patient to" (no account details)."""
-    return list(
-        db.scalars(
-            select(User)
-            .where(User.is_active, User.deleted_at.is_(None))
-            .order_by(User.full_name_ar)
-        )
-    )
+def directory(db: DbSession, _: CurrentUser, include_inactive: bool = False) -> list[User]:
+    """Staff names, for pickers such as "assign patient to" and the audit log's user filter (no
+    account details). The audit log also lists people who have left (include_inactive)."""
+    q = select(User).where(User.deleted_at.is_(None)).order_by(User.full_name_ar)
+    if not include_inactive:
+        q = q.where(User.is_active)
+    return list(db.scalars(q))
 
 
 @router.get("", response_model=list[UserOut])

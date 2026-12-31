@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, Code, Group, Select, SimpleGrid, Skeleton, Stack, Table, Text, TextInput } from '@mantine/core';
 import { IconHistory } from '@tabler/icons-react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,8 +9,9 @@ import { displayName } from '../auth/AuthProvider';
 import type { AuditRow } from '../auth/types';
 import { EmptyState } from '../components/EmptyState';
 import { errorMessage } from '../lib/errors';
+import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { fetchAudit, keys, useUsers, type AuditFilters } from './queries';
+import { fetchAudit, keys, type AuditFilters } from './queries';
 
 const ACTIONS = ['create', 'update', 'delete', 'restore', 'read', 'export', 'login', 'login_failed', 'login_blocked', 'logout', 'lock', 'unlock'];
 const TABLES = [
@@ -47,7 +48,11 @@ const ACTION_COLOR: Record<string, string> = {
 export function AuditTab() {
   const { t } = useTranslation();
   const { lang, digits } = usePrefs();
-  const users = useUsers();
+  // Names only (the manager may read the audit log but not the users' accounts), leavers included.
+  const users = useQuery({
+    queryKey: ['users', 'directory', 'all'],
+    queryFn: () => api<{ id: number; username: string; full_name_ar: string; full_name_en: string }[]>('/users/directory?include_inactive=true'),
+  });
   const [filters, setFilters] = useState<AuditFilters>({});
   const [open, setOpen] = useState<number | null>(null);
   const q = useInfiniteQuery({
